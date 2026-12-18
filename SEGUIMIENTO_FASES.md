@@ -10,7 +10,7 @@ Registrar cada incremento verificable en commits pequeños con Conventional Comm
 - [x] Escena `Assets/Scenes/Fase1_Cardumen.unity` con dos poblaciones de la misma semilla, paso fijo y primitivas de Unity. Usa instantáneas y consulta directa para la comparación.
 - [x] Compilación C# con las referencias de Unity 6000.3.14f1 y diez comprobaciones de dirección, percepción, separación y transiciones. El editor también recompiló `Assembly-CSharp.dll` durante la fase 2.
 - [ ] Verificar en Play Mode que ambas poblaciones se mueven en XYZ y observar si emergen grupos en la variante social. Se confirmó que el editor está abierto, pero el intento de activar la ventana agotó el tiempo de espera. La CLI no tiene conexión al editor.
-- [ ] Conectar el comportamiento al paso de simulación, las instantáneas y las consultas locales del motor y del grid de Persona 2. Verificar reinicio y reproducibilidad con ese motor.
+- [x] Conectar el comportamiento al paso de simulación, las instantáneas y las consultas locales del motor y del grid de Persona 2. Verificar reinicio y reproducibilidad con ese motor.
 
 ## Fase 2 · Depredador–presa
 
@@ -18,9 +18,9 @@ Registrar cada incremento verificable en commits pequeños con Conventional Comm
 - [x] Compilar el código y ejecutar 21 comprobaciones aisladas de dirección tridimensional, reglas locales, evasión, vencimiento de memoria, recuperación, redetección y reset.
 - [x] Persona 2: motor `SimulationWorld` (paso fijo, instantánea doble, RNG de aparición separado del de comportamiento), `SpatialGrid` 3D, `PredatorAgent` (Explorar/Perseguir/Atacar/Recuperarse, campo de visión, memoria de objetivo, cooldown, evitación entre marlines), energía, contención suave, captura con barrido por tick y reinicio de episodio. Código en `Assets/Cardumen/Simulation`.
 - [x] Integrar observación local del marlín, límites de movimiento, energía, captura y reinicio: el motor llama a `PreyAgent.Decide` con el marlín visible más cercano (radio `PreyThreatRadius`) y la energía normalizada, deja de llamar a sardinas capturadas y llama a `Reset` al reiniciar.
-- [x] Verificar una captura por sardina, su retiro de las consultas y el orden de entrega del evento terminal: `Capture` se emite (por `EventRaised` y `TickEvents`) mientras la sardina sigue viva; después se retira. Comprobado en `Tools/SimulationChecks` (48 comprobaciones: grid contra búsqueda directa, FSM del marlín, determinismo por semilla, límites, NaN, energía en [0, 1], captura única, reinicio). Ejecutar con `dotnet run --project Tools/SimulationChecks`.
+- [x] Verificar una captura por sardina, su retiro de las consultas y el orden de entrega del evento terminal: `Captured` se emite mientras la sardina sigue viva; después se retira. Comprobado en `Tools/SimulationChecks` (grid contra búsqueda directa, FSM del marlín, determinismo por semilla, límites, NaN, energía en [0, 1], captura única, reinicio). Ejecutar en PowerShell con `& 'Tools/SimulationChecks/Run.ps1'`.
 - [x] Adaptar el motor al contrato acordado: `LocalObservation` → `MovementIntent`, eventos con tipo propio (captura, contacto, cambio de energía, inicio y fin de episodio), intervalo de decisión de 0.5 s, escenario A/B/C separado del modo Train/Evaluate. 61 comprobaciones en `Tools/SimulationChecks`.
-- [ ] Persona 1: implementar `IPreyController` con Q-Learning para el escenario C (elegir la acción cuando `IsDecisionStep`) y validar el contrato en pruebas de integración. Hasta entonces, A y B usan `RuleBasedPreyController` con `DefaultManeuver`.
+- [x] Persona 1: implementar `IPreyController` con Q-Learning para el escenario C (elegir la acción cuando `IsDecisionStep`) y validar el contrato en pruebas de integración. A y B usan `RuleBasedPreyController` con `DefaultManeuver`.
 - [ ] Ejecutar la escena `Assets/Scenes/Fase2_DepredadorPresa.unity` en Play Mode y observar dispersión y reagrupación. Registrar qué comportamiento apareció. Compila contra los módulos de Unity 6000.3, pero aún no se abrió en el editor.
 
 Contrato acordado (tiempos y nombres sujetos a las pruebas de integración):
@@ -39,11 +39,25 @@ La API provisional de `PreyAgent.Decide` recibe la instantánea local, el rumbo 
 
 Parámetros iniciales ajustables en `PreySteeringSettings`: peso de evasión 4, memoria de 1.25 s, recuperación mínima de 0.75 s y umbral de recuperación de energía de 0.30. Si falta la observación de energía, la recuperación se rige por el tiempo. La posición recordada corresponde a la última detección y caduca sin consultar al depredador oculto.
 
-(Actualizado: el motor, el marlín y los eventos ya existen; falta conectarlos al Q-Learning y verificar en Play Mode.) La falta del motor, el marlín y los eventos de Persona 2 bloqueaba la validación de la fase 2. Resolver esa integración antes de avanzar a la fase 3. En particular, hacen falta el flujo de observaciones locales, la integración de movimiento, la energía y el evento terminal de captura para que el aprendizaje pueda recibir retroalimentación real.
+El motor, el marlín, los eventos y el controlador adaptativo están integrados. Queda pendiente la verificación visual en Play Mode.
 
-## Fases 3–5
+## Fase 3 · Q-Learning
 
-- [ ] Fase 3: Q-Learning tabular individual, recompensas, persistencia y modos de entrenamiento/evaluación.
+- [x] `QLearningPreyController` implementa `IPreyController`. El motor selecciona automáticamente un controlador adaptativo por sardina en C. Las decisiones ocurren en `IsDecisionStep`, con dirección y rapidez calculadas cada tick.
+- [x] Tabla individual de 78 estados × 9 acciones. El estado codifica ausencia de amenaza o dos distancias × seis sectores egocéntricos, tres densidades locales y dos niveles de energía. Se utiliza la última amenaza observada mientras la memoria de `PreyAgent` siga vigente.
+- [x] Acciones 0–2, 3–5 y 6–8 corresponden a cohesión baja, media y alta (multiplicadores 0.25, 1 y 2), combinadas con evasión directa, lateral y vertical. Sin amenaza válida solo se eligen 0, 3 y 6.
+- [x] Política epsilon-greedy en Train (α = 0.2, γ = 0.95, ε = 0.2 constante). Evaluate usa ε = 0, desempata de forma reproducible con RNG por episodio e ID y conserva tabla y contador de actualizaciones.
+- [x] Recompensa individual por intervalo: +0.1 por segundo vivo, −10 por captura, −1 por unidad normalizada de pérdida neta de energía y −0.15 por contacto nuevo. El motor entrega diferencias netas de energía, por lo que no equivalen necesariamente al gasto bruto. Captura y fin por horizonte cierran la transición terminal sin bootstrap. Son coeficientes iniciales, pendientes de ajuste con evidencia de entrenamiento.
+- [x] Persistencia binaria de versión 1, dimensiones, configuración, episodio y semilla, valores y contador por ID (incluidos los capturados). `QLearningCheckpoint.Save/Load/Clear` opera entre episodios. La carga valida dimensiones, configuración, IDs y finitud de los datos antes de modificar las tablas.
+- [x] Compilación con Unity 6000.3.14f1 y 80 comprobaciones de regresión e integración en `Tools/SimulationChecks`, incluido entrenamiento con capturas reales y evaluación congelada. Ejecutar `& 'Tools/SimulationChecks/Run.ps1'` desde la raíz del proyecto (Windows, Unity Hub).
+- [ ] Verificar visualmente el escenario C en Play Mode. La CLI de Unity no tenía una conexión activa al editor durante la implementación.
+
+Para probar C en Unity, abrir `Assets/Scenes/Fase2_DepredadorPresa.unity`, seleccionar el objeto con `PredatorPreyPreview` y elegir `Config > Scenario > Adaptive`. Elegir `Run Mode > Train` y asignar un nombre de checkpoint, por ejemplo `cardumen-q.bin`. Se guarda al concluir cada episodio en `Application.persistentDataPath`. Si el archivo existe, Train continúa desde el último episodio guardado. Para Evaluate, seleccionar un checkpoint existente y una semilla de evaluación distinta de las de entrenamiento. El Inspector muestra los hiperparámetros en `Config > Learning`. El código de experimentación puede usar `SimulationWorld` y `QLearningCheckpoint` directamente.
+
+La fase 3 demuestra aprendizaje funcional y persistencia. La comparación controlada de rendimiento, estadísticas, CSV y gráficas corresponde a la fase 4.
+
+## Fases 4–5
+
 - [ ] Fase 4: experimentación reproducible, métricas CSV y análisis.
 - [ ] Fase 5: artículo, presentación y demostración.
 
