@@ -50,3 +50,18 @@ python -B -m unittest discover -s Tools/Analysis -v
 ```
 
 Las pruebas usan registros sintéticos exclusivamente para comprobar el validador y las fórmulas. Los resultados y gráficas del proyecto deberán derivarse de los archivos exportados por el motor.
+
+## Ejecuciones complementarias
+
+`analyze.py` exige el entrenamiento de C y los tres escenarios. Para las ejecuciones de control y la curva de evaluación:
+
+```powershell
+# Misma evaluación (semillas 1–20) tras 0, 100, 500 y 1500 episodios de entrenamiento
+python Tools/Analysis/compare_runs.py Results/curva_t0 Results/curva_t100 Results/principal_1m_t500 Results/curva_t1500 --output Results/curva_evaluacion
+# Series temporales de cualquier ejecución, incluido el control sin depredadores (solo A/B)
+python Tools/Analysis/plot_series.py Results/control_sin_depredador --output Results/control_sin_depredador/analysis/series_sin_depredador.png
+```
+
+`compare_runs.py` escribe `runs_summary.csv` (media, DE y n por ejecución, escenario y métrica) y `curva_evaluacion.png`. No sustituye la validación de `analyze.py`.
+
+Los lotes se generan con `Tools/ExperimentCli/Run.ps1`; ver `Tools/ExperimentCli/README.md`.
