@@ -1,0 +1,142 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1001 &6755861023059311003
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 0}
+    m_Modifications:
+    - target: {fileID: -8679921383154817045, guid: e03f367dbba5b0a488d5c7f091ba68a2, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: e03f367dbba5b0a488d5c7f091ba68a2, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: e03f367dbba5b0a488d5c7f091ba68a2, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: e03f367dbba5b0a488d5c7f091ba68a2, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: e03f367dbba5b0a488d5c7f091ba68a2, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: e03f367dbba5b0a488d5c7f091ba68a2, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: e03f367dbba5b0a488d5c7f091ba68a2, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: e03f367dbba5b0a488d5c7f091ba68a2, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: e03f367dbba5b0a488d5c7f091ba68a2, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: e03f367dbba5b0a488d5c7f091ba68a2, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -5304068765449223886, guid: e03f367dbba5b0a488d5c7f091ba68a2, type: 3}
+      propertyPath: m_CastShadows
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -5304068765449223886, guid: e03f367dbba5b0a488d5c7f091ba68a2, type: 3}
+      propertyPath: m_ReceiveShadows
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -5304068765449223886, guid: e03f367dbba5b0a488d5c7f091ba68a2, type: 3}
+      propertyPath: m_SkinnedMotionVectors
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 919132149155446097, guid: e03f367dbba5b0a488d5c7f091ba68a2, type: 3}
+      propertyPath: m_Name
+      value: Sardine
+      objectReference: {fileID: 0}
+    - target: {fileID: 3596303812904010165, guid: e03f367dbba5b0a488d5c7f091ba68a2, type: 3}
+      propertyPath: m_CastShadows
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 3596303812904010165, guid: e03f367dbba5b0a488d5c7f091ba68a2, type: 3}
+      propertyPath: m_ReceiveShadows
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 3596303812904010165, guid: e03f367dbba5b0a488d5c7f091ba68a2, type: 3}
+      propertyPath: m_SkinnedMotionVectors
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 4742473837712756890, guid: e03f367dbba5b0a488d5c7f091ba68a2, type: 3}
+      propertyPath: m_Size
+      value: 1.3513494
+      objectReference: {fileID: 0}
+    - target: {fileID: 4742473837712756890, guid: e03f367dbba5b0a488d5c7f091ba68a2, type: 3}
+      propertyPath: m_LocalReferencePoint.y
+      value: -0.00000008940697
+      objectReference: {fileID: 0}
+    - target: {fileID: 4742473837712756890, guid: e03f367dbba5b0a488d5c7f091ba68a2, type: 3}
+      propertyPath: m_LODs.Array.data[0].screenRelativeHeight
+      value: 0.06
+      objectReference: {fileID: 0}
+    - target: {fileID: 4742473837712756890, guid: e03f367dbba5b0a488d5c7f091ba68a2, type: 3}
+      propertyPath: m_LODs.Array.data[1].screenRelativeHeight
+      value: 0.008
+      objectReference: {fileID: 0}
+    - target: {fileID: 5866666021909216657, guid: e03f367dbba5b0a488d5c7f091ba68a2, type: 3}
+      propertyPath: m_Controller
+      value: 
+      objectReference: {fileID: 9100000, guid: e91f50a6447df60428cc3234715e48d4, type: 2}
+    - target: {fileID: 5866666021909216657, guid: e03f367dbba5b0a488d5c7f091ba68a2, type: 3}
+      propertyPath: m_CullingMode
+      value: 2
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: e03f367dbba5b0a488d5c7f091ba68a2, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1274310880595401598}
+  m_SourcePrefab: {fileID: 100100000, guid: e03f367dbba5b0a488d5c7f091ba68a2, type: 3}
+--- !u!1 &5836887353902646474 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 919132149155446097, guid: e03f367dbba5b0a488d5c7f091ba68a2, type: 3}
+  m_PrefabInstance: {fileID: 6755861023059311003}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &1274310880595401598
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5836887353902646474}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b985f5551c92283439a28e6ab4437265, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Cardumen.View.SardineSwimAnimator
+  Exploring:
+    Speed: 1
+    Intensity: 0.8
+  Schooling:
+    Speed: 1.2
+    Intensity: 1
+  Evading:
+    Speed: 2.6
+    Intensity: 1.8
+  Recovering:
+    Speed: 0.7
+    Intensity: 0.5
+  SpeedJitter: 0.08
+  Smoothing: 0.25
+  Seed: 0

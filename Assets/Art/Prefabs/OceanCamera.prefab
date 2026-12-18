@@ -1,0 +1,530 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1 &4258075600247364519
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 3485429779669854490}
+  - component: {fileID: 329570193287164110}
+  - component: {fileID: 9093987730528219533}
+  - component: {fileID: 4582230613118679819}
+  - component: {fileID: 6421701020118895866}
+  - component: {fileID: 6391436701183199855}
+  m_Layer: 0
+  m_Name: OceanCamera
+  m_TagString: MainCamera
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &3485429779669854490
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4258075600247364519}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0.043619387, y: 0, z: 0, w: 0.99904823}
+  m_LocalPosition: {x: 0, y: 5, z: -58}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!20 &329570193287164110
+Camera:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4258075600247364519}
+  m_Enabled: 1
+  serializedVersion: 2
+  m_ClearFlags: 1
+  m_BackGroundColor: {r: 0.19215687, g: 0.3019608, b: 0.4745098, a: 0}
+  m_projectionMatrixMode: 1
+  m_GateFitMode: 2
+  m_FOVAxisMode: 0
+  m_Iso: 200
+  m_ShutterSpeed: 0.005
+  m_Aperture: 16
+  m_FocusDistance: 10
+  m_FocalLength: 50
+  m_BladeCount: 5
+  m_Curvature: {x: 2, y: 11}
+  m_BarrelClipping: 0.25
+  m_Anamorphism: 0
+  m_SensorSize: {x: 36, y: 24}
+  m_LensShift: {x: 0, y: 0}
+  m_NormalizedViewPortRect:
+    serializedVersion: 2
+    x: 0
+    y: 0
+    width: 1
+    height: 1
+  near clip plane: 0.1
+  far clip plane: 450
+  field of view: 55
+  orthographic: 0
+  orthographic size: 5
+  m_Depth: 0
+  m_CullingMask:
+    serializedVersion: 2
+    m_Bits: 4294967295
+  m_RenderingPath: -1
+  m_TargetTexture: {fileID: 0}
+  m_TargetDisplay: 0
+  m_TargetEye: 3
+  m_HDR: 1
+  m_AllowMSAA: 1
+  m_AllowDynamicResolution: 0
+  m_ForceIntoRT: 0
+  m_OcclusionCulling: 1
+  m_StereoConvergence: 10
+  m_StereoSeparation: 0.022
+--- !u!114 &9093987730528219533
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4258075600247364519}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a79441f348de89743a2939f4d699eac1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Unity.RenderPipelines.Universal.Runtime::UnityEngine.Rendering.Universal.UniversalAdditionalCameraData
+  m_RenderShadows: 1
+  m_RequiresDepthTextureOption: 2
+  m_RequiresOpaqueTextureOption: 2
+  m_CameraType: 0
+  m_Cameras: []
+  m_RendererIndex: -1
+  m_VolumeLayerMask:
+    serializedVersion: 2
+    m_Bits: 1
+  m_VolumeTrigger: {fileID: 0}
+  m_VolumeFrameworkUpdateModeOption: 2
+  m_RenderPostProcessing: 1
+  m_Antialiasing: 2
+  m_AntialiasingQuality: 2
+  m_StopNaN: 0
+  m_Dithering: 0
+  m_ClearDepth: 1
+  m_AllowXRRendering: 1
+  m_AllowHDROutput: 1
+  m_UseScreenCoordOverride: 0
+  m_ScreenSizeOverride: {x: 0, y: 0, z: 0, w: 0}
+  m_ScreenCoordScaleBias: {x: 0, y: 0, z: 0, w: 0}
+  m_RequiresDepthTexture: 0
+  m_RequiresColorTexture: 0
+  m_TaaSettings:
+    m_Quality: 3
+    m_FrameInfluence: 0.1
+    m_JitterScale: 1
+    m_MipBias: 0
+    m_VarianceClampScale: 0.9
+    m_ContrastAdaptiveSharpening: 0
+  m_Version: 2
+--- !u!81 &4582230613118679819
+AudioListener:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4258075600247364519}
+  m_Enabled: 1
+--- !u!114 &6421701020118895866
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4258075600247364519}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: aa3229043dcd2b74099e5d03e62d48b5, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Cardumen.View.FreeFlyCamera
+  simulationCenter: {fileID: 0}
+  selectedTarget: {fileID: 0}
+  startMode: 0
+  moveSpeed: 10
+  speedLimits: {x: 0.5, y: 120}
+  boostMultiplier: 3.5
+  scrollFactor: 1.2
+  planarMovement: 1
+  movementSmoothing: 0.15
+  lookSensitivity: 0.12
+  invertY: 0
+  pitchLimit: 88
+  orbitDistance: 45
+  orbitDistanceLimits: {x: 3, y: 220}
+  orbitKeySpeed: 60
+  autoOrbitSpeed: 0
+  pivotSmoothing: 0.2
+  focusDistanceAgent: 9
+  focusDistanceCenter: 55
+  focusDuration: 0.6
+  stayBelowSurface: 1
+  maxHeight: 21
+  lookAction:
+    m_Name: Look
+    m_Type: 2
+    m_ExpectedControlType: Vector2
+    m_Id: f03901c4-b855-48d5-8cc2-71ffd22e01b6
+    m_Processors: 
+    m_Interactions: 
+    m_SingletonActionBindings:
+    - m_Name: 
+      m_Id: 6a326b9d-ffc3-4b38-8733-caade1180c1e
+      m_Path: <Mouse>/delta
+      m_Interactions: 
+      m_Processors: 
+      m_Groups: 
+      m_Action: Look
+      m_Flags: 0
+    m_Flags: 0
+  lookButtonAction:
+    m_Name: LookButton
+    m_Type: 1
+    m_ExpectedControlType: 
+    m_Id: cf7b0a00-566c-4a14-9332-dc7223704f31
+    m_Processors: 
+    m_Interactions: 
+    m_SingletonActionBindings:
+    - m_Name: 
+      m_Id: 8788f29a-1cb6-43c2-9247-17da7e4cc2ef
+      m_Path: <Mouse>/rightButton
+      m_Interactions: 
+      m_Processors: 
+      m_Groups: 
+      m_Action: LookButton
+      m_Flags: 0
+    m_Flags: 0
+  moveAction:
+    m_Name: Move
+    m_Type: 0
+    m_ExpectedControlType: Vector2
+    m_Id: 29cd887b-6a6e-407e-a40c-1dbc684631cb
+    m_Processors: 
+    m_Interactions: 
+    m_SingletonActionBindings:
+    - m_Name: 2DVector
+      m_Id: 5c6bdb63-7bad-4141-8eb0-3aa4f42bd991
+      m_Path: 2DVector
+      m_Interactions: 
+      m_Processors: 
+      m_Groups: 
+      m_Action: Move
+      m_Flags: 4
+    - m_Name: Up
+      m_Id: 0a14a116-bbcb-4509-9d7a-6fb66f67c065
+      m_Path: <Keyboard>/w
+      m_Interactions: 
+      m_Processors: 
+      m_Groups: 
+      m_Action: Move
+      m_Flags: 8
+    - m_Name: Down
+      m_Id: eb09b1e8-c443-406f-9114-5c0963af99ba
+      m_Path: <Keyboard>/s
+      m_Interactions: 
+      m_Processors: 
+      m_Groups: 
+      m_Action: Move
+      m_Flags: 8
+    - m_Name: Left
+      m_Id: 52159802-0318-4c86-9b97-a1f86686801b
+      m_Path: <Keyboard>/a
+      m_Interactions: 
+      m_Processors: 
+      m_Groups: 
+      m_Action: Move
+      m_Flags: 8
+    - m_Name: Right
+      m_Id: b2ff3ffe-4332-41bf-9dc9-3a35a5b2030e
+      m_Path: <Keyboard>/d
+      m_Interactions: 
+      m_Processors: 
+      m_Groups: 
+      m_Action: Move
+      m_Flags: 8
+    - m_Name: 2DVector
+      m_Id: d3d3cc25-2290-42f7-ab0f-cca3d3155207
+      m_Path: 2DVector
+      m_Interactions: 
+      m_Processors: 
+      m_Groups: 
+      m_Action: Move
+      m_Flags: 4
+    - m_Name: Up
+      m_Id: 44ad07eb-563f-4fb3-9a2c-3d4c5d96b5ea
+      m_Path: <Keyboard>/upArrow
+      m_Interactions: 
+      m_Processors: 
+      m_Groups: 
+      m_Action: Move
+      m_Flags: 8
+    - m_Name: Down
+      m_Id: c5e4f50c-0129-4d9a-afad-20d3db419067
+      m_Path: <Keyboard>/downArrow
+      m_Interactions: 
+      m_Processors: 
+      m_Groups: 
+      m_Action: Move
+      m_Flags: 8
+    - m_Name: Left
+      m_Id: 33455233-987c-453a-8a53-c0cdb0309e26
+      m_Path: <Keyboard>/leftArrow
+      m_Interactions: 
+      m_Processors: 
+      m_Groups: 
+      m_Action: Move
+      m_Flags: 8
+    - m_Name: Right
+      m_Id: ad540208-5480-4716-826d-6043fb658f24
+      m_Path: <Keyboard>/rightArrow
+      m_Interactions: 
+      m_Processors: 
+      m_Groups: 
+      m_Action: Move
+      m_Flags: 8
+    m_Flags: 0
+  verticalAction:
+    m_Name: Vertical
+    m_Type: 0
+    m_ExpectedControlType: Axis
+    m_Id: 6c1ce136-3de3-4ee0-9168-1257e07d59b4
+    m_Processors: 
+    m_Interactions: 
+    m_SingletonActionBindings:
+    - m_Name: 1DAxis
+      m_Id: a1a8b93c-74ab-4343-b492-a6c8e9fab2db
+      m_Path: 1DAxis
+      m_Interactions: 
+      m_Processors: 
+      m_Groups: 
+      m_Action: Vertical
+      m_Flags: 4
+    - m_Name: Negative
+      m_Id: 33615a49-0baf-4335-b7c0-21e922b98498
+      m_Path: <Keyboard>/q
+      m_Interactions: 
+      m_Processors: 
+      m_Groups: 
+      m_Action: Vertical
+      m_Flags: 8
+    - m_Name: Positive
+      m_Id: d1464afe-c4a3-4279-bbdc-236491221ec0
+      m_Path: <Keyboard>/e
+      m_Interactions: 
+      m_Processors: 
+      m_Groups: 
+      m_Action: Vertical
+      m_Flags: 8
+    m_Flags: 0
+  boostAction:
+    m_Name: Boost
+    m_Type: 1
+    m_ExpectedControlType: 
+    m_Id: 9bf8c600-9bdb-4583-adf2-a71051540766
+    m_Processors: 
+    m_Interactions: 
+    m_SingletonActionBindings:
+    - m_Name: 
+      m_Id: d1d64887-113f-4d5c-9e22-56ca993aa557
+      m_Path: <Keyboard>/leftShift
+      m_Interactions: 
+      m_Processors: 
+      m_Groups: 
+      m_Action: Boost
+      m_Flags: 0
+    - m_Name: 
+      m_Id: a7aece14-547d-4d9d-829b-124a92b8ad3e
+      m_Path: <Keyboard>/rightShift
+      m_Interactions: 
+      m_Processors: 
+      m_Groups: 
+      m_Action: Boost
+      m_Flags: 0
+    m_Flags: 0
+  scrollAction:
+    m_Name: Scroll
+    m_Type: 2
+    m_ExpectedControlType: Vector2
+    m_Id: 80b07e26-3734-44e7-9a5f-7755a4c13117
+    m_Processors: 
+    m_Interactions: 
+    m_SingletonActionBindings:
+    - m_Name: 
+      m_Id: 2f143687-0b48-4f20-9340-86f2bf1ff22f
+      m_Path: <Mouse>/scroll
+      m_Interactions: 
+      m_Processors: 
+      m_Groups: 
+      m_Action: Scroll
+      m_Flags: 0
+    m_Flags: 0
+  focusAction:
+    m_Name: Focus
+    m_Type: 1
+    m_ExpectedControlType: 
+    m_Id: b803a191-e232-4eee-b492-0da961268605
+    m_Processors: 
+    m_Interactions: 
+    m_SingletonActionBindings:
+    - m_Name: 
+      m_Id: 4fe28d47-c1a1-43a6-8e48-96af617bd879
+      m_Path: <Keyboard>/f
+      m_Interactions: 
+      m_Processors: 
+      m_Groups: 
+      m_Action: Focus
+      m_Flags: 0
+    m_Flags: 0
+  toggleModeAction:
+    m_Name: ToggleMode
+    m_Type: 1
+    m_ExpectedControlType: 
+    m_Id: 597b05bd-6ac6-4bc3-bcc3-c982f3518ac3
+    m_Processors: 
+    m_Interactions: 
+    m_SingletonActionBindings:
+    - m_Name: 
+      m_Id: 3fb09cb5-0265-41cf-89a2-01cc5a0351b1
+      m_Path: <Keyboard>/o
+      m_Interactions: 
+      m_Processors: 
+      m_Groups: 
+      m_Action: ToggleMode
+      m_Flags: 0
+    m_Flags: 0
+  resetAction:
+    m_Name: Reset
+    m_Type: 1
+    m_ExpectedControlType: 
+    m_Id: f2c8f7f7-3714-4d98-941d-85016a3f2d7d
+    m_Processors: 
+    m_Interactions: 
+    m_SingletonActionBindings:
+    - m_Name: 
+      m_Id: 0a512c4e-636c-40be-ab77-721865e4abef
+      m_Path: <Keyboard>/r
+      m_Interactions: 
+      m_Processors: 
+      m_Groups: 
+      m_Action: Reset
+      m_Flags: 0
+    m_Flags: 0
+--- !u!114 &6391436701183199855
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4258075600247364519}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6050076ccf8c2b84496666e595969696, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Cardumen.View.SimulationPlaybackControls
+  simulation: {fileID: 0}
+  speedSteps:
+  - 0.25
+  - 0.5
+  - 1
+  - 2
+  - 4
+  speedIndex: 2
+  showHelp: 1
+  pauseAction:
+    m_Name: Pause
+    m_Type: 1
+    m_ExpectedControlType: 
+    m_Id: 0c2abde4-2d44-4215-aea9-6d0ebc867977
+    m_Processors: 
+    m_Interactions: 
+    m_SingletonActionBindings:
+    - m_Name: 
+      m_Id: 5a848fe3-39a4-4290-b839-086808915952
+      m_Path: <Keyboard>/space
+      m_Interactions: 
+      m_Processors: 
+      m_Groups: 
+      m_Action: Pause
+      m_Flags: 0
+    m_Flags: 0
+  slowerAction:
+    m_Name: Slower
+    m_Type: 1
+    m_ExpectedControlType: 
+    m_Id: 12420a4a-ab8d-434e-bb59-1610de1fbaf1
+    m_Processors: 
+    m_Interactions: 
+    m_SingletonActionBindings:
+    - m_Name: 
+      m_Id: 347e900c-5ab3-4f59-aa7a-b40a8eb25153
+      m_Path: <Keyboard>/leftBracket
+      m_Interactions: 
+      m_Processors: 
+      m_Groups: 
+      m_Action: Slower
+      m_Flags: 0
+    m_Flags: 0
+  fasterAction:
+    m_Name: Faster
+    m_Type: 1
+    m_ExpectedControlType: 
+    m_Id: 4dfa490b-2d87-4154-b23d-b7b70354d3f3
+    m_Processors: 
+    m_Interactions: 
+    m_SingletonActionBindings:
+    - m_Name: 
+      m_Id: 2147f917-7e7c-48c6-8820-3a34a4cdc1b0
+      m_Path: <Keyboard>/rightBracket
+      m_Interactions: 
+      m_Processors: 
+      m_Groups: 
+      m_Action: Faster
+      m_Flags: 0
+    m_Flags: 0
+  hudAction:
+    m_Name: ToggleHud
+    m_Type: 1
+    m_ExpectedControlType: 
+    m_Id: eecf672c-15aa-472a-a6dd-dbd34b326d53
+    m_Processors: 
+    m_Interactions: 
+    m_SingletonActionBindings:
+    - m_Name: 
+      m_Id: 1f21fd7c-6828-4ec5-9428-9de57389852e
+      m_Path: <Keyboard>/h
+      m_Interactions: 
+      m_Processors: 
+      m_Groups: 
+      m_Action: ToggleHud
+      m_Flags: 0
+    m_Flags: 0
+  helpAction:
+    m_Name: ToggleHelp
+    m_Type: 1
+    m_ExpectedControlType: 
+    m_Id: 94aed5c2-8952-4bbf-ba17-1066a875c330
+    m_Processors: 
+    m_Interactions: 
+    m_SingletonActionBindings:
+    - m_Name: 
+      m_Id: 06fbe7a4-ab53-4d43-8ff6-c03678b33a79
+      m_Path: <Keyboard>/f1
+      m_Interactions: 
+      m_Processors: 
+      m_Groups: 
+      m_Action: ToggleHelp
+      m_Flags: 0
+    m_Flags: 0
