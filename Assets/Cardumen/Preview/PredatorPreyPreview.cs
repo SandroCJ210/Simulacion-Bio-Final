@@ -14,6 +14,9 @@ namespace Cardumen.Preview
         [SerializeField] private bool orbitCamera = true;
         [SerializeField] private RunMode runMode = RunMode.Train;
         [SerializeField] private string checkpointFileName = "";
+        // Off when a separate visual layer (models, animation) mirrors the world instead.
+        [SerializeField] private bool drawPrimitiveAgents = true;
+        [SerializeField] private bool showHud = true;
 
         private SimulationWorld world;
         private Transform[] preyViews;
@@ -23,6 +26,15 @@ namespace Cardumen.Preview
         private float accumulator;
         private float orbitAngle;
         private GUIStyle labelStyle;
+
+        // Read-only access for view layers; null until Start has created the world.
+        public SimulationWorld World => world;
+        public SimulationConfig Config => config;
+        public bool ShowHud
+        {
+            get => showHud;
+            set => showHud = value;
+        }
 
         private static readonly Color[] PreyColors =
         {
@@ -75,13 +87,15 @@ namespace Cardumen.Preview
             }
             world.ResetEpisode(episode, seed, runMode);
 
-            preyViews = new Transform[world.PreyCount];
-            preyRenderers = new Renderer[world.PreyCount];
+            int primitivePrey = drawPrimitiveAgents ? world.PreyCount : 0;
+            int primitivePredators = drawPrimitiveAgents ? world.PredatorCount : 0;
+            preyViews = new Transform[primitivePrey];
+            preyRenderers = new Renderer[primitivePrey];
             for (int i = 0; i < preyViews.Length; i++)
                 preyViews[i] = CreateView(PrimitiveType.Sphere, $"Sardina {i}", new Vector3(0.42f, 0.5f, 1.35f), out preyRenderers[i]);
 
-            predatorViews = new Transform[world.PredatorCount];
-            predatorRenderers = new Renderer[world.PredatorCount];
+            predatorViews = new Transform[primitivePredators];
+            predatorRenderers = new Renderer[primitivePredators];
             for (int j = 0; j < predatorViews.Length; j++)
                 predatorViews[j] = CreateView(PrimitiveType.Cube, $"Marlin {j}", new Vector3(0.9f, 1.1f, 4f), out predatorRenderers[j]);
 
@@ -178,7 +192,7 @@ namespace Cardumen.Preview
 
         private void OnGUI()
         {
-            if (world == null)
+            if (world == null || !showHud)
                 return;
 
             labelStyle ??= new GUIStyle(GUI.skin.label) { fontSize = 14 };
@@ -200,8 +214,9 @@ namespace Cardumen.Preview
             }
             for (int j = 0; j < world.PredatorCount; j++)
                 text += $"Marlín {j}: {world.GetPredator(j).State}  energía {world.PredatorBodies[j].Energy:P0}\n";
-            text += "Sardina: gris explora · cian agrupa · amarillo evade · naranja recupera\n" +
-                    "Marlín: azul explora · magenta persigue · rojo ataca · gris recupera";
+            if (drawPrimitiveAgents)
+                text += "Sardina: gris explora · cian agrupa · amarillo evade · naranja recupera\n" +
+                        "Marlín: azul explora · magenta persigue · rojo ataca · gris recupera";
             GUI.Label(new Rect(12f, 10f, 640f, 200f), text, labelStyle);
         }
 
