@@ -417,11 +417,15 @@ internal static class Program
         Check("time limit closes partial interval exactly once", first.Updates == 3 && second.Updates == 3);
         float[] learned = first.Table.CopyValues();
         Check("real survival feedback updates Q", learned.Any(value => value > 0f));
+        string trainedFingerprint = QLearningDiagnostics.Fingerprint(world);
+        Check("learning diagnostics include all sardine rewards",
+            QLearningDiagnostics.EpisodeReward(world) == first.EpisodeReward + second.EpisodeReward);
         world.ResetEpisode(1, 20, RunMode.Evaluate);
         Check("episode reset retains learned values", learned.SequenceEqual(first.Table.CopyValues()));
         while (!world.IsEpisodeOver)
             world.Step();
         Check("evaluation is frozen", first.Updates == 3 && learned.SequenceEqual(first.Table.CopyValues()));
+        Check("Q fingerprint is unchanged across evaluation", QLearningDiagnostics.Fingerprint(world) == trainedFingerprint);
 
         string path = Path.Combine(Path.GetTempPath(), "cardumen-check-" + Guid.NewGuid().ToString("N") + ".bin");
         try
@@ -429,6 +433,7 @@ internal static class Program
             world.ResetEpisode(2, 21, RunMode.Train);
             while (!world.IsEpisodeOver)
                 world.Step();
+            Check("training changes the Q fingerprint", QLearningDiagnostics.Fingerprint(world) != trainedFingerprint);
             learned = first.Table.CopyValues();
             QLearningCheckpoint.Save(world, path);
             QLearningCheckpoint.Save(world, path);
@@ -439,6 +444,7 @@ internal static class Program
                 learned.SequenceEqual(restoredFirst.Table.CopyValues()) &&
                 second.Table.CopyValues().SequenceEqual(((QLearningPreyController)restored.GetPrey(1)).Table.CopyValues()) &&
                 restoredFirst.Updates == first.Updates);
+            Check("checkpoint restores the exact fingerprint", QLearningDiagnostics.Fingerprint(restored) == QLearningDiagnostics.Fingerprint(world));
             config.Learning.EnergyThreshold = 0.4f;
             bool rejected = false;
             try { QLearningCheckpoint.Load(restored, path); }
