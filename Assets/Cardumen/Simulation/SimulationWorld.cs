@@ -49,7 +49,7 @@ namespace Cardumen
         public event Action<AttackEvent> Attack;
 
         // preyControllers lets the learning side keep its own controllers (and Q-tables)
-        // across episodes. Without it every sardine gets a RuleBasedPreyController.
+        // across episodes. By default scenario C learns and A/B use fixed controllers.
         public SimulationWorld(SimulationConfig config, IReadOnlyList<IPreyController> preyControllers = null)
         {
             this.config = config ?? throw new ArgumentNullException(nameof(config));
@@ -58,7 +58,15 @@ namespace Cardumen
 
             prey = new IPreyController[config.PreyCount];
             for (int i = 0; i < prey.Length; i++)
-                prey[i] = preyControllers != null ? preyControllers[i] : new RuleBasedPreyController(config);
+            {
+                prey[i] = preyControllers != null ? preyControllers[i] :
+                    config.UsesLearning ? (IPreyController)new QLearningPreyController(config) : new RuleBasedPreyController(config);
+                if (!config.UsesLearning && prey[i] is QLearningPreyController)
+                    throw new ArgumentException("Q-Learning controllers require scenario C.", nameof(preyControllers));
+            }
+
+            if (config.UsesLearning)
+                ConnectLearningEvents();
 
             predators = new PredatorAgent[config.PredatorCount];
             for (int i = 0; i < predators.Length; i++)
@@ -105,6 +113,32 @@ namespace Cardumen
         public IPreyController GetPrey(int index) => prey[index];
         public PredatorAgent GetPredator(int index) => predators[index];
         public int PredatorId(int index) => prey.Length + index;
+
+        private QLearningPreyController LearningPrey(int id)
+        {
+            return id >= 0 && id < prey.Length ? prey[id] as QLearningPreyController : null;
+        }
+
+        private void ConnectLearningEvents()
+        {
+            EpisodeStarted += e =>
+            {
+                for (int i = 0; i < prey.Length; i++)
+                    LearningPrey(i)?.BeginEpisode(e, i);
+            };
+            EnergyChanged += e => LearningPrey(e.AgentId)?.EnergyChanged(e.Delta);
+            Contact += e =>
+            {
+                LearningPrey(e.AgentA)?.Contact();
+                LearningPrey(e.AgentB)?.Contact();
+            };
+            Captured += e => LearningPrey(e.PreyId)?.Captured(e.Time);
+            EpisodeEnded += e =>
+            {
+                for (int i = 0; i < prey.Length; i++)
+                    LearningPrey(i)?.EndEpisode(e.Time);
+            };
+        }
 
         // Physical state, short memories and RNG restart from the seed. Controllers are
         // kept, so anything learned inside them survives.

@@ -73,6 +73,7 @@ namespace Cardumen
         [Min(0.01f)] public float CaptureRadius = 0.6f;
 
         public PreySteeringSettings PreySteering = new PreySteeringSettings();
+        public QLearningSettings Learning = new QLearningSettings();
         public LocomotionSettings PreyLocomotion = new LocomotionSettings();
         public LocomotionSettings PredatorLocomotion = new LocomotionSettings
         {

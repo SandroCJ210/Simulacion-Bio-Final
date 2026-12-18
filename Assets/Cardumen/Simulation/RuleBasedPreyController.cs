@@ -20,6 +20,12 @@ namespace Cardumen
 
         public MovementIntent Decide(in LocalObservation observation, Vector3 exploration)
         {
+            return Decide(observation, exploration, config.DefaultManeuver, config.PreySteering.CohesionWeight);
+        }
+
+        internal MovementIntent Decide(in LocalObservation observation, Vector3 exploration,
+            EvasionManeuver maneuver, float cohesionWeight)
+        {
             neighbors.Clear();
             for (int i = 0; i < observation.Neighbors.Count; i++)
             {
@@ -38,7 +44,8 @@ namespace Cardumen
                 observation.SimulationTime,
                 threat,
                 observation.Energy,
-                config.DefaultManeuver);
+                maneuver,
+                cohesionWeight);
 
             LocomotionSettings locomotion = config.PreyLocomotion;
             float speed = Agent.State == PreyState.Evading ? locomotion.BurstSpeed : locomotion.CruiseSpeed;

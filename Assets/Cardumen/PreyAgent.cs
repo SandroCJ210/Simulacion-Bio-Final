@@ -51,7 +51,8 @@ namespace Cardumen
             float simulationTime,
             Vector3? visibleThreatPosition = null,
             float? normalizedEnergy = null,
-            EvasionManeuver maneuver = EvasionManeuver.Direct)
+            EvasionManeuver maneuver = EvasionManeuver.Direct,
+            float? cohesionWeight = null)
         {
             Vector3 separation = Vector3.zero;
             Vector3 alignment = Vector3.zero;
@@ -92,7 +93,7 @@ namespace Cardumen
             if (socialCount > 0)
             {
                 heading += alignment / socialCount * settings.AlignmentWeight;
-                heading += cohesion / (socialCount * settings.PerceptionRadius) * settings.CohesionWeight;
+                heading += cohesion / (socialCount * settings.PerceptionRadius) * (cohesionWeight ?? settings.CohesionWeight);
             }
 
             if (State == PreyState.Evading)
@@ -104,6 +105,11 @@ namespace Cardumen
 
             heading += Vector3.ClampMagnitude(separation, 1f) * settings.SeparationWeight;
             return heading.sqrMagnitude > 0.000001f ? heading.normalized : self.Forward;
+        }
+
+        internal Vector3? RememberedThreat(float time, float memorySeconds)
+        {
+            return lastSeenThreat.HasValue && time - lastSeenAt < memorySeconds ? lastSeenThreat : null;
         }
 
         private void UpdateState(
