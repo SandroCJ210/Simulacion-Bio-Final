@@ -69,6 +69,13 @@ La fase 3 demuestra aprendizaje funcional y persistencia. La comparación contro
 
 - [ ] Fase 5: artículo, presentación y demostración.
 
-## Modelado aplazado
+## Arte y capa visual
 
-Los modelos propios de sardina y marlín y la animación de nado quedan para más adelante. Por ahora las escenas de prueba usan primitivas de Unity.
+Opcional: no bloquea los experimentos ni altera métricas. La capa visual solo lee `SimulationWorld` y sus eventos; no escribe en el motor, Q-Learning, capturas, sensores ni métricas.
+
+- [x] Marlín rayado propio (~4 u, 13 huesos, PBR, clips Swim/Attack/Bite, sin root motion, +Z adelante). Generado por `Tools/Blender/Marlin/build_marlin.py`.
+- [x] Sardina del Pacífico propia (1.35 u, LOD0/LOD1, material compartido, Swim_Glide/Swim/Swim_Burst, desfase por instancia). Generada por `Tools/Blender/Sardine/build_sardine.py`.
+- [x] Entorno submarino (`Assets/Art/Ocean`): superficie Shader Graph con niebla, niebla azul, gradiente ambiental, rayos de sol, plancton y Global Volume.
+- [x] Capa visual (`Assets/Art/View`): animación según velocidad, estado y eventos `Attack`/`Captured`; cámara libre/órbita con Input System; pausa y velocidad de reproducción.
+- [x] Escena `Assets/Scenes/Demo_OceanoAbierto.unity` (150 sardinas, 2 marlines), reconstruible con *Cardumen › Construir demo del océano*. Orientación de cabeza (+Z) y capturas comprobadas en Unity en modo batch. Ver `Tools/Ocean/README.md`.
+- [ ] Probar en Play Mode interactivo la cámara, la selección de agentes y las animaciones de ataque y mordida.
