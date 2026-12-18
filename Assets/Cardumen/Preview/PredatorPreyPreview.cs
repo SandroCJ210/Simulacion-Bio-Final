@@ -1,3 +1,4 @@
+using System.IO;
 using UnityEngine;
 
 namespace Cardumen.Preview
@@ -11,6 +12,8 @@ namespace Cardumen.Preview
         [SerializeField, Range(0f, 8f)] private float speedMultiplier = 1f;
         [SerializeField] private bool autoRestart = true;
         [SerializeField] private bool orbitCamera = true;
+        [SerializeField] private RunMode runMode = RunMode.Train;
+        [SerializeField] private string checkpointFileName = "";
 
         private SimulationWorld world;
         private Transform[] preyViews;
@@ -40,7 +43,37 @@ namespace Cardumen.Preview
         private void Start()
         {
             world = new SimulationWorld(config);
-            world.ResetEpisode(0, config.Seed);
+            int episode = 0;
+            int seed = config.Seed;
+            if (config.UsesLearning)
+            {
+                try
+                {
+                    string path = string.IsNullOrWhiteSpace(checkpointFileName) ? null :
+                        Path.Combine(Application.persistentDataPath, checkpointFileName);
+                    if (path != null && File.Exists(path))
+                    {
+                        var saved = QLearningCheckpoint.Load(world, path);
+                        if (runMode == RunMode.Train)
+                        {
+                            episode = saved.Episode + 1;
+                            seed = saved.Seed + 1;
+                        }
+                    }
+                    else if (runMode == RunMode.Evaluate)
+                        throw new FileNotFoundException("Select an existing Q-Learning checkpoint for evaluation.", path);
+
+                    if (path != null && runMode == RunMode.Train)
+                        world.EpisodeEnded += _ => SaveCheckpoint(path);
+                }
+                catch (System.Exception error)
+                {
+                    Debug.LogError(error.Message, this);
+                    enabled = false;
+                    return;
+                }
+            }
+            world.ResetEpisode(episode, seed, runMode);
 
             preyViews = new Transform[world.PreyCount];
             preyRenderers = new Renderer[world.PreyCount];
@@ -58,6 +91,19 @@ namespace Cardumen.Preview
                 viewCamera.fieldOfView = 55f;
             }
             ApplyViews();
+        }
+
+        private void SaveCheckpoint(string path)
+        {
+            try
+            {
+                QLearningCheckpoint.Save(world, path);
+            }
+            catch (System.Exception error)
+            {
+                Debug.LogError($"Checkpoint save failed: {error.Message}", this);
+                enabled = false;
+            }
         }
 
         private Transform CreateView(PrimitiveType type, string viewName, Vector3 scale, out Renderer viewRenderer)
@@ -84,9 +130,11 @@ namespace Cardumen.Preview
                 {
                     if (!autoRestart)
                         break;
-                    world.ResetEpisode(world.Episode + 1, world.Seed + 1);
+                    world.ResetEpisode(world.Episode + 1, world.Seed + 1, runMode);
                 }
                 world.Step();
+                if (!enabled)
+                    break;
             }
             if (steps == 40)
                 accumulator = 0f;
@@ -135,9 +183,21 @@ namespace Cardumen.Preview
 
             labelStyle ??= new GUIStyle(GUI.skin.label) { fontSize = 14 };
             string text =
-                $"Episodio {world.Episode}  (semilla {world.Seed})\n" +
+                $"Episodio {world.Episode}  (semilla {world.Seed})  {config.Scenario} / {world.Mode}\n" +
                 $"t = {world.Time:F1} s / {config.MaxEpisodeSeconds:F0} s   tick {world.Tick}\n" +
                 $"Sardinas vivas: {world.AlivePreyCount}/{world.PreyCount}   capturas: {world.Captures}   ataques: {world.AttackAttempts}\n";
+            if (config.UsesLearning)
+            {
+                long updates = 0;
+                float reward = 0f;
+                for (int i = 0; i < world.PreyCount; i++)
+                {
+                    var controller = (QLearningPreyController)world.GetPrey(i);
+                    updates += controller.Updates;
+                    reward += controller.EpisodeReward;
+                }
+                text += $"Actualizaciones Q acumuladas: {updates}   recompensa del episodio: {reward:F2}\n";
+            }
             for (int j = 0; j < world.PredatorCount; j++)
                 text += $"Marlín {j}: {world.GetPredator(j).State}  energía {world.PredatorBodies[j].Energy:P0}\n";
             text += "Sardina: gris explora · cian agrupa · amarillo evade · naranja recupera\n" +
