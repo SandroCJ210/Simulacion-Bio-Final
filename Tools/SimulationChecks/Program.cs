@@ -19,6 +19,7 @@ internal static class Program
         WorldChecks();
         ContractChecks();
         LearningChecks();
+        MetricsChecks();
         DefaultScenarioSummary();
 
         Console.WriteLine();
@@ -497,6 +498,80 @@ internal static class Program
         hunt.ResetEpisode(1, 100, RunMode.Evaluate);
         Check("captured fish revive with retained training tables", captureUpdates.All(pair =>
             hunt.IsPreyAlive(pair.Key) && ((QLearningPreyController)hunt.GetPrey(pair.Key)).Updates == pair.Value));
+    }
+
+    private static void MetricsChecks()
+    {
+        Console.WriteLine("Experiment metrics and runner");
+        AgentBody Fish(float x, float y, float z, Vector3 forward, float energy = 1f) =>
+            new AgentBody(new Vector3(x, y, z), forward, 1f, energy);
+
+        SchoolSample none = SchoolMetrics.Measure(new List<AgentBody>(), 3f);
+        Check("metrics are NA with no fish", none.Alive == 0 && !none.Polarization.HasValue &&
+            !none.MeanNearestNeighbor.HasValue && !none.MeanEnergy.HasValue && !none.ClusterCount.HasValue);
+
+        SchoolSample single = SchoolMetrics.Measure(new[] { Fish(0, 0, 0, Vector3.forward, 0.4f) }, 3f);
+        Check("one fish: isolated, no neighbour distance", single.Isolated == 1 && single.ClusterCount == 0 &&
+            single.MaxClusterSize == 1 && !single.MeanClusterSize.HasValue && !single.MeanNearestNeighbor.HasValue &&
+            Mathf.Abs(single.MeanEnergy.Value - 0.4f) < 1e-6f);
+
+        var aligned = new[] { Fish(0, 0, 0, Vector3.up), Fish(1, 0, 0, Vector3.up), Fish(0, 5, 0, Vector3.up) };
+        Check("aligned headings give polarization 1", Mathf.Abs(SchoolMetrics.Measure(aligned, 3f).Polarization.Value - 1f) < 1e-5f);
+        var opposed = new[] { Fish(0, 0, 0, Vector3.forward), Fish(1, 0, 0, Vector3.back) };
+        Check("opposed headings give polarization 0", SchoolMetrics.Measure(opposed, 3f).Polarization.Value < 1e-5f);
+
+        // Two schools in different depths (a chain of 3 and a pair) plus one isolated fish.
+        var groups = new[]
+        {
+            Fish(0, 0, 0, Vector3.forward), Fish(2, 0, 0, Vector3.forward), Fish(4, 0, 0, Vector3.forward),
+            Fish(0, 20, 0, Vector3.forward), Fish(0, 21, 0, Vector3.forward),
+            Fish(-30, -10, 0, Vector3.forward)
+        };
+        SchoolSample s = SchoolMetrics.Measure(groups, 2.5f);
+        Check("proximity components are counted in 3D", s.ClusterCount == 2 && s.Isolated == 1 && s.MaxClusterSize == 3,
+            $"{s.ClusterCount} {s.Isolated} {s.MaxClusterSize}");
+        Check("mean school size excludes isolated fish", Mathf.Abs(s.MeanClusterSize.Value - 2.5f) < 1e-5f);
+        float expectedNearest = (2 + 2 + 2 + 1 + 1 + new Vector3(-30, -10, 0).magnitude) / 6f;
+        Check("mean nearest-neighbour distance is exact", Mathf.Abs(s.MeanNearestNeighbor.Value - expectedNearest) < 1e-4f);
+
+        string folder = Path.Combine(Path.GetTempPath(), "cardumen-runner-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            var plan = new ExperimentPlan
+            {
+                RunId = "check",
+                OutputFolder = folder,
+                BaseConfig = new SimulationConfig { PreyCount = 12, MaxEpisodeSeconds = 6.03f },
+                TrainingEpisodes = 3,
+                TrainingSeedStart = 500,
+                EvaluationSeeds = new[] { 7, 8 },
+            };
+            new ExperimentRunner(plan).Run();
+            string[] episodes = File.ReadAllLines(Path.Combine(folder, "episodes.csv"));
+            string[] series = File.ReadAllLines(Path.Combine(folder, "timeseries.csv"));
+            Check("runner writes one row per training and evaluation episode", episodes.Length == 1 + 3 + 3 * 2);
+            // 6.03 s horizon: samples at 0..6 s plus the final partial one.
+            Check("timeseries has tick 0, every second and the final tick", series.Length == 1 + 9 * 8,
+                series.Length.ToString());
+            string[] header = episodes[0].Split(',');
+            int before = Array.IndexOf(header, "q_digest_before"), after = Array.IndexOf(header, "q_digest_after");
+            var digests = episodes.Skip(1).Select(l => l.Split(',')).Where(c => c[1] == "C" && c[2] == "Evaluate").ToList();
+            Check("frozen C evaluation keeps one Q digest", digests.Count == 2 &&
+                digests.All(c => c[before] == c[after] && c[before] == digests[0][before] && c[before].Length == 64));
+            Check("A and B report NA reward", episodes.Skip(1).Select(l => l.Split(','))
+                .Where(c => c[1] != "C").All(c => c[Array.IndexOf(header, "episode_reward")] == "NA"));
+            Check("checkpoint and config are saved", File.Exists(Path.Combine(folder, "checkpoint_q.bin")) &&
+                File.ReadAllText(Path.Combine(folder, "config.json")).Contains("\"status\": \"completed\""));
+            bool refused = false;
+            try { new ExperimentRunner(plan).Run(); }
+            catch (IOException) { refused = true; }
+            Check("runner refuses to overwrite a previous run", refused);
+        }
+        finally
+        {
+            if (Directory.Exists(folder))
+                Directory.Delete(folder, true);
+        }
     }
 
     private static void DefaultScenarioSummary()
