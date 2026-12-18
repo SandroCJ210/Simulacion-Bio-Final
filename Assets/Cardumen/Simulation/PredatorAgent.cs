@@ -11,9 +11,8 @@ namespace Cardumen
         Recovering
     }
 
-    // Fixed-rule marlin. It only sees the prey and predators the simulation passes in
-    // (already filtered by radius and field of view) and returns a desired heading.
-    // Speed, turning, energy and capture are applied by the simulation.
+    // Fixed-rule marlin (no learning). It only knows what its LocalObservation holds:
+    // sardines already filtered by radius and field of view, and nearby marlins.
     public sealed class PredatorAgent
     {
         private int? targetId;
@@ -27,31 +26,30 @@ namespace Cardumen
         // Exposed for debugging and metrics only; never passed to prey.
         public int? TargetId => targetId;
 
-        public Vector3 Decide(
-            PreySample self,
-            IReadOnlyList<PreySample> visiblePrey,
-            IReadOnlyList<Vector3> nearbyPredators,
+        public MovementIntent Decide(
+            in LocalObservation observation,
             Vector3 exploration,
             PredatorSettings settings,
-            float simulationTime,
-            float normalizedEnergy)
+            LocomotionSettings locomotion)
         {
-            RememberTarget(self.Position, visiblePrey, simulationTime);
-            UpdateState(self, simulationTime, normalizedEnergy, settings);
+            float time = observation.SimulationTime;
+            RememberTarget(observation.Position, observation.Neighbors, time);
+            UpdateState(observation.Position, time, observation.Energy, settings);
 
             Vector3 heading;
             if ((State == PredatorState.Chasing || State == PredatorState.Attacking) && targetId.HasValue)
             {
-                Vector3 toTarget = lastSeenTarget - self.Position;
-                heading = toTarget.sqrMagnitude > 1e-6f ? toTarget.normalized : self.Forward;
+                Vector3 toTarget = lastSeenTarget - observation.Position;
+                heading = toTarget.sqrMagnitude > 1e-6f ? toTarget.normalized : observation.Forward;
             }
             else
             {
                 heading = exploration.normalized * settings.ExplorationWeight;
             }
 
-            heading += Avoidance(self.Position, nearbyPredators, settings) * settings.AvoidanceWeight;
-            return heading.sqrMagnitude > 1e-6f ? heading.normalized : self.Forward;
+            heading += Avoidance(observation.Position, observation.Neighbors, settings) * settings.AvoidanceWeight;
+            Vector3 direction = heading.sqrMagnitude > 1e-6f ? heading.normalized : observation.Forward;
+            return new MovementIntent(direction, SpeedFor(State, settings, locomotion));
         }
 
         // Called by the simulation after it resolves a successful capture.
@@ -70,15 +68,15 @@ namespace Cardumen
             State = PredatorState.Exploring;
         }
 
-        private void RememberTarget(Vector3 self, IReadOnlyList<PreySample> visiblePrey, float time)
+        private void RememberTarget(Vector3 self, IReadOnlyList<PerceivedAgent> neighbors, float time)
         {
             if (targetId.HasValue)
             {
-                for (int i = 0; i < visiblePrey.Count; i++)
+                for (int i = 0; i < neighbors.Count; i++)
                 {
-                    if (visiblePrey[i].Id == targetId.Value)
+                    if (neighbors[i].Type == AgentType.Sardine && neighbors[i].Id == targetId.Value)
                     {
-                        lastSeenTarget = visiblePrey[i].Position;
+                        lastSeenTarget = neighbors[i].Position;
                         lastSeenAt = time;
                         return;
                     }
@@ -86,16 +84,19 @@ namespace Cardumen
             }
 
             // Mid-attack the marlin stays committed to its lunge.
-            if (State == PredatorState.Attacking || State == PredatorState.Recovering || visiblePrey.Count == 0)
+            if (State == PredatorState.Attacking || State == PredatorState.Recovering)
                 return;
 
-            // Current target lost or none: take the nearest visible prey. The list is
+            // Current target lost or none: take the nearest visible sardine. The list is
             // sorted by id and the comparison is strict, so ties keep the lowest id.
-            int best = 0;
-            float bestDistance = (visiblePrey[0].Position - self).sqrMagnitude;
-            for (int i = 1; i < visiblePrey.Count; i++)
+            int best = -1;
+            float bestDistance = float.MaxValue;
+            for (int i = 0; i < neighbors.Count; i++)
             {
-                float distance = (visiblePrey[i].Position - self).sqrMagnitude;
+                if (neighbors[i].Type != AgentType.Sardine)
+                    continue;
+
+                float distance = (neighbors[i].Position - self).sqrMagnitude;
                 if (distance < bestDistance)
                 {
                     best = i;
@@ -103,12 +104,15 @@ namespace Cardumen
                 }
             }
 
-            targetId = visiblePrey[best].Id;
-            lastSeenTarget = visiblePrey[best].Position;
+            if (best < 0)
+                return;
+
+            targetId = neighbors[best].Id;
+            lastSeenTarget = neighbors[best].Position;
             lastSeenAt = time;
         }
 
-        private void UpdateState(PreySample self, float time, float energy, PredatorSettings settings)
+        private void UpdateState(Vector3 self, float time, float energy, PredatorSettings settings)
         {
             switch (State)
             {
@@ -144,7 +148,7 @@ namespace Cardumen
             State = PredatorState.Chasing;
             if (targetVisibleNow &&
                 energy >= settings.MinEnergyToAttack &&
-                (lastSeenTarget - self.Position).sqrMagnitude <= settings.AttackRange * settings.AttackRange)
+                (lastSeenTarget - self).sqrMagnitude <= settings.AttackRange * settings.AttackRange)
             {
                 State = PredatorState.Attacking;
                 attackStartedAt = time;
@@ -158,12 +162,26 @@ namespace Cardumen
             State = PredatorState.Recovering;
         }
 
-        private static Vector3 Avoidance(Vector3 position, IReadOnlyList<Vector3> others, PredatorSettings settings)
+        private static float SpeedFor(PredatorState state, PredatorSettings settings, LocomotionSettings locomotion)
+        {
+            switch (state)
+            {
+                case PredatorState.Chasing: return settings.ChaseSpeed;
+                case PredatorState.Attacking: return locomotion.BurstSpeed;
+                case PredatorState.Recovering: return settings.RecoverSpeed;
+                default: return locomotion.CruiseSpeed;
+            }
+        }
+
+        private static Vector3 Avoidance(Vector3 position, IReadOnlyList<PerceivedAgent> neighbors, PredatorSettings settings)
         {
             Vector3 push = Vector3.zero;
-            for (int i = 0; i < others.Count; i++)
+            for (int i = 0; i < neighbors.Count; i++)
             {
-                Vector3 away = position - others[i];
+                if (neighbors[i].Type != AgentType.Marlin)
+                    continue;
+
+                Vector3 away = position - neighbors[i].Position;
                 float distance = away.magnitude;
                 if (distance > 1e-5f && distance < settings.AvoidanceRadius)
                     push += away / distance * (1f - distance / settings.AvoidanceRadius);

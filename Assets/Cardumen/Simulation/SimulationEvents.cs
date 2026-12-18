@@ -1,15 +1,9 @@
-using UnityEngine;
-
 namespace Cardumen
 {
-    public enum SimulationEventType
+    public enum RunMode
     {
-        EpisodeStarted,
-        EpisodeEnded,
-        AttackStarted,
-        AttackFailed,
-        // Raised while the prey is still alive so learners can close their transition.
-        Capture
+        Train,
+        Evaluate
     }
 
     public enum EpisodeEndReason
@@ -19,51 +13,132 @@ namespace Cardumen
         NoPreyLeft
     }
 
-    public enum AgentType
+    public enum AttackOutcome
     {
-        Sardine,
-        Marlin
+        Started,
+        Failed
     }
 
-    // AgentId: predator for attacks and captures, -1 for episode events.
-    // OtherAgentId: captured prey, or the attack target when known (-1 otherwise).
-    // Value: seed for EpisodeStarted, (int)EpisodeEndReason for EpisodeEnded,
-    // capture distance for Capture.
-    public readonly struct SimulationEvent
+    // Every event carries the episode, the tick it happened in and the simulation time
+    // at the end of that tick.
+
+    public readonly struct EpisodeStartedEvent
     {
-        public SimulationEvent(SimulationEventType type, int episode, int tick, float time, int agentId, int otherAgentId, float value)
+        public EpisodeStartedEvent(int episode, int seed, RunMode mode, Scenario scenario)
         {
-            Type = type;
+            Episode = episode;
+            Seed = seed;
+            Mode = mode;
+            Scenario = scenario;
+        }
+
+        public int Episode { get; }
+        public int Seed { get; }
+        public RunMode Mode { get; }
+        public Scenario Scenario { get; }
+    }
+
+    public readonly struct EpisodeEndedEvent
+    {
+        public EpisodeEndedEvent(int episode, int seed, RunMode mode, int tick, float time, EpisodeEndReason reason)
+        {
+            Episode = episode;
+            Seed = seed;
+            Mode = mode;
+            Tick = tick;
+            Time = time;
+            Reason = reason;
+        }
+
+        public int Episode { get; }
+        public int Seed { get; }
+        public RunMode Mode { get; }
+        public int Tick { get; }
+        public float Time { get; }
+        public EpisodeEndReason Reason { get; }
+    }
+
+    // Raised once per sardine, while it is still alive, before it is retired.
+    public readonly struct CaptureEvent
+    {
+        public CaptureEvent(int episode, int tick, float time, int predatorId, int preyId)
+        {
+            Episode = episode;
+            Tick = tick;
+            Time = time;
+            PredatorId = predatorId;
+            PreyId = preyId;
+        }
+
+        public int Episode { get; }
+        public int Tick { get; }
+        public float Time { get; }
+        public int PredatorId { get; }
+        public int PreyId { get; }
+    }
+
+    // Raised when two bodies start touching (not every tick they stay in contact).
+    public readonly struct ContactEvent
+    {
+        public ContactEvent(int episode, int tick, float time, int agentA, int agentB, float magnitude)
+        {
+            Episode = episode;
+            Tick = tick;
+            Time = time;
+            AgentA = agentA;
+            AgentB = agentB;
+            Magnitude = magnitude;
+        }
+
+        public int Episode { get; }
+        public int Tick { get; }
+        public float Time { get; }
+        public int AgentA { get; }
+        public int AgentB { get; }
+        // Relative speed at the moment of contact.
+        public float Magnitude { get; }
+    }
+
+    // Net signed change of normalized energy since the previous EnergyChanged of that
+    // agent. Raised for each active agent at the end of every decision interval, for a
+    // sardine right before its CaptureEvent, and for everyone before EpisodeEnded.
+    public readonly struct EnergyChangedEvent
+    {
+        public EnergyChangedEvent(int episode, int tick, float time, int agentId, float delta)
+        {
             Episode = episode;
             Tick = tick;
             Time = time;
             AgentId = agentId;
-            OtherAgentId = otherAgentId;
-            Value = value;
+            Delta = delta;
         }
 
-        public SimulationEventType Type { get; }
         public int Episode { get; }
         public int Tick { get; }
         public float Time { get; }
         public int AgentId { get; }
-        public int OtherAgentId { get; }
-        public float Value { get; }
+        public float Delta { get; }
     }
 
-    public readonly struct AgentBody
+    // For metrics (attempts and success rate). A successful attack ends in a CaptureEvent.
+    public readonly struct AttackEvent
     {
-        public AgentBody(Vector3 position, Vector3 forward, float speed, float energy)
+        public AttackEvent(int episode, int tick, float time, int predatorId, int targetId, AttackOutcome outcome)
         {
-            Position = position;
-            Forward = forward;
-            Speed = speed;
-            Energy = energy;
+            Episode = episode;
+            Tick = tick;
+            Time = time;
+            PredatorId = predatorId;
+            TargetId = targetId;
+            Outcome = outcome;
         }
 
-        public Vector3 Position { get; }
-        public Vector3 Forward { get; }
-        public float Speed { get; }
-        public float Energy { get; }
+        public int Episode { get; }
+        public int Tick { get; }
+        public float Time { get; }
+        public int PredatorId { get; }
+        // -1 when the predator had no remembered target.
+        public int TargetId { get; }
+        public AttackOutcome Outcome { get; }
     }
 }

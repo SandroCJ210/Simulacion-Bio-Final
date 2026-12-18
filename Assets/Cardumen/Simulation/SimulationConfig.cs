@@ -36,17 +36,32 @@ namespace Cardumen
         [Min(0f)] public float AvoidanceWeight = 2f;
     }
 
+    // Experimental treatment, configured separately from RunMode (Train/Evaluate).
+    public enum Scenario
+    {
+        Independent, // A: separation only, no cohesion/alignment, no learning
+        Social,      // B: full social rules, fixed evasion
+        Adaptive     // C: full social rules, Q-Learning chooses the response
+    }
+
     [Serializable]
     public sealed class SimulationConfig
     {
         public int Seed = 1729;
         [Min(0)] public int PreyCount = 30;
         [Min(0)] public int PredatorCount = 1;
-        public bool SocialRules = true;
+        public Scenario Scenario = Scenario.Social;
+        // Used by the rule-based sardine controller (scenarios A and B).
         public EvasionManeuver DefaultManeuver = EvasionManeuver.Direct;
 
         [Min(0.001f)] public float TimeStep = 0.02f;
+        // Q action interval; also the period of EnergyChanged events.
+        [Min(0.001f)] public float DecisionInterval = 0.5f;
         [Min(0.1f)] public float MaxEpisodeSeconds = 60f;
+
+        // Bodies touch when their distance is below the sum of both radii.
+        [Min(0f)] public float PreyBodyRadius = 0.25f;
+        [Min(0f)] public float PredatorBodyRadius = 0.6f;
 
         public Vector3 HalfExtents = new Vector3(25f, 12f, 25f);
         [Min(0.1f)] public float BoundaryMargin = 5f;
@@ -69,5 +84,9 @@ namespace Cardumen
             RecoveryEnergyPerSecond = 0.1f
         };
         public PredatorSettings Predator = new PredatorSettings();
+
+        public bool SocialRules => Scenario != Scenario.Independent;
+        public bool UsesLearning => Scenario == Scenario.Adaptive;
+        public int TicksPerDecision => Mathf.Max(1, Mathf.RoundToInt(DecisionInterval / TimeStep));
     }
 }

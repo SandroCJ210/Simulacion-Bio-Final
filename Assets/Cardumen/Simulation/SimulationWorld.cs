@@ -6,49 +6,59 @@ using Random = System.Random;
 namespace Cardumen
 {
     // Render-independent simulation core. One Step() advances exactly one fixed tick:
-    //   1. snapshot of every active body + spatial grid of live prey
-    //   2. every agent decides from that same snapshot (local perception only)
-    //   3. limits are applied once (turn, acceleration, speed, energy, volume)
-    //   4. buffers swap, then captures are resolved on the new positions
-    //   5. episode end is checked
-    // Agent ids: prey use 0..PreyCount-1, predators use PreyCount..PreyCount+PredatorCount-1.
+    //   1. every agent gets a LocalObservation built from the same snapshot
+    //   2. each returns a MovementIntent; limits are applied once (turn, acceleration,
+    //      speed, energy, volume) into the next buffer
+    //   3. buffers swap; captures resolve (EnergyChanged + Capture before retiring)
+    //   4. grid is rebuilt on the new snapshot; new contacts are reported
+    //   5. at the end of each decision interval, EnergyChanged for every active agent
+    //   6. episode end is checked (final EnergyChanged, then EpisodeEnded)
+    // Agent ids: sardines 0..PreyCount-1, marlins PreyCount..PreyCount+PredatorCount-1.
     public sealed class SimulationWorld
     {
         private readonly SimulationConfig config;
-        private readonly PreyAgent[] prey;
+        private readonly IPreyController[] prey;
         private readonly PredatorAgent[] predators;
         private readonly bool[] preyAlive;
         private readonly bool[] capturedThisTick;
+        private readonly float[] preyEnergyPending;
+        private readonly float[] predatorEnergyPending;
         private readonly Vector3[] preyPositions;
         private readonly SpatialGrid grid;
+        private readonly int ticksPerDecision;
         private readonly List<int> queryResults = new List<int>();
-        private readonly List<PreySample> sampleBuffer = new List<PreySample>();
-        private readonly List<Vector3> predatorBuffer = new List<Vector3>();
-        private readonly List<SimulationEvent> events = new List<SimulationEvent>();
+        private readonly List<PerceivedAgent> perceived = new List<PerceivedAgent>();
         private readonly List<(float distance, int predator, int prey)> captureCandidates =
             new List<(float distance, int predator, int prey)>();
+        private HashSet<long> contacts = new HashSet<long>();
+        private HashSet<long> previousContacts = new HashSet<long>();
 
         private AgentBody[] preyBodies;
         private AgentBody[] nextPreyBodies;
         private AgentBody[] predatorBodies;
         private AgentBody[] nextPredatorBodies;
         private Random behaviourRandom;
-        private float predatorEnergySpent;
         private bool running;
 
-        // Raised synchronously. A Capture is raised before the prey is marked inactive.
-        public event Action<SimulationEvent> EventRaised;
+        // All raised synchronously during ResetEpisode/Step.
+        public event Action<EpisodeStartedEvent> EpisodeStarted;
+        public event Action<EpisodeEndedEvent> EpisodeEnded;
+        public event Action<CaptureEvent> Captured;
+        public event Action<ContactEvent> Contact;
+        public event Action<EnergyChangedEvent> EnergyChanged;
+        public event Action<AttackEvent> Attack;
 
-        // preyAgents lets the learning side keep its own agent instances across worlds.
-        public SimulationWorld(SimulationConfig config, IReadOnlyList<PreyAgent> preyAgents = null)
+        // preyControllers lets the learning side keep its own controllers (and Q-tables)
+        // across episodes. Without it every sardine gets a RuleBasedPreyController.
+        public SimulationWorld(SimulationConfig config, IReadOnlyList<IPreyController> preyControllers = null)
         {
             this.config = config ?? throw new ArgumentNullException(nameof(config));
-            if (preyAgents != null && preyAgents.Count != config.PreyCount)
-                throw new ArgumentException("preyAgents must have PreyCount entries.", nameof(preyAgents));
+            if (preyControllers != null && preyControllers.Count != config.PreyCount)
+                throw new ArgumentException("preyControllers must have PreyCount entries.", nameof(preyControllers));
 
-            prey = new PreyAgent[config.PreyCount];
+            prey = new IPreyController[config.PreyCount];
             for (int i = 0; i < prey.Length; i++)
-                prey[i] = preyAgents != null ? preyAgents[i] : new PreyAgent();
+                prey[i] = preyControllers != null ? preyControllers[i] : new RuleBasedPreyController(config);
 
             predators = new PredatorAgent[config.PredatorCount];
             for (int i = 0; i < predators.Length; i++)
@@ -56,6 +66,8 @@ namespace Cardumen
 
             preyAlive = new bool[prey.Length];
             preyPositions = new Vector3[prey.Length];
+            preyEnergyPending = new float[prey.Length];
+            predatorEnergyPending = new float[predators.Length];
             capturedThisTick = new bool[predators.Length];
             preyBodies = new AgentBody[prey.Length];
             nextPreyBodies = new AgentBody[prey.Length];
@@ -64,11 +76,13 @@ namespace Cardumen
 
             PreySteeringSettings steering = config.PreySteering;
             grid = new SpatialGrid(Mathf.Max(steering.PerceptionRadius, steering.SeparationRadius));
+            ticksPerDecision = config.TicksPerDecision;
         }
 
         public SimulationConfig Config => config;
         public int Episode { get; private set; }
         public int Seed { get; private set; }
+        public RunMode Mode { get; private set; }
         public int Tick { get; private set; }
         public float Time { get; private set; }
         public EpisodeEndReason EndReason { get; private set; }
@@ -80,32 +94,33 @@ namespace Cardumen
         public int AlivePreyCount { get; private set; }
         public int Captures { get; private set; }
         public int AttackAttempts { get; private set; }
+        public int ContactCount { get; private set; }
+        // Energy consumed by sardines this episode (recovery not subtracted).
         public float PreyEnergySpent { get; private set; }
 
         public IReadOnlyList<AgentBody> PreyBodies => preyBodies;
         public IReadOnlyList<AgentBody> PredatorBodies => predatorBodies;
-        public IReadOnlyList<SimulationEvent> TickEvents => events;
 
         public bool IsPreyAlive(int index) => preyAlive[index];
-        public PreyAgent GetPrey(int index) => prey[index];
+        public IPreyController GetPrey(int index) => prey[index];
         public PredatorAgent GetPredator(int index) => predators[index];
         public int PredatorId(int index) => prey.Length + index;
 
-        // Physical state, short memories and RNG restart from the seed. The agent
-        // objects are kept, so anything learned outside them (Q-tables) survives.
-        public void ResetEpisode(int episode, int seed)
+        // Physical state, short memories and RNG restart from the seed. Controllers are
+        // kept, so anything learned inside them survives.
+        public void ResetEpisode(int episode, int seed, RunMode mode = RunMode.Train)
         {
             Episode = episode;
             Seed = seed;
+            Mode = mode;
             Tick = 0;
             Time = 0f;
             EndReason = EpisodeEndReason.None;
             running = true;
             Captures = 0;
             AttackAttempts = 0;
+            ContactCount = 0;
             PreyEnergySpent = 0f;
-            predatorEnergySpent = 0f;
-            events.Clear();
 
             // Separate streams: spawning never shifts because of behaviour noise.
             var spawnRandom = new Random(seed);
@@ -116,17 +131,22 @@ namespace Cardumen
             {
                 preyBodies[i] = Spawn(spawnRandom, spawnExtents, config.PreyLocomotion.CruiseSpeed);
                 preyAlive[i] = true;
-                prey[i].Reset();
+                preyEnergyPending[i] = 0f;
+                prey[i].ResetEpisode();
             }
 
             for (int i = 0; i < predators.Length; i++)
             {
                 predatorBodies[i] = Spawn(spawnRandom, spawnExtents, config.PredatorLocomotion.CruiseSpeed);
+                predatorEnergyPending[i] = 0f;
                 predators[i].Reset();
             }
 
             AlivePreyCount = prey.Length;
-            Raise(SimulationEventType.EpisodeStarted, -1, -1, seed);
+            RebuildGrid();
+            // Overlaps present at spawn are not reported as new contacts.
+            DetectContacts(false);
+            EpisodeStarted?.Invoke(new EpisodeStartedEvent(episode, seed, mode, config.Scenario));
         }
 
         public void Step()
@@ -134,31 +154,40 @@ namespace Cardumen
             if (IsEpisodeOver)
                 return;
 
-            events.Clear();
             float dt = config.TimeStep;
             float decisionTime = Time;
+            bool decisionStep = Tick % ticksPerDecision == 0;
             Tick++;
             Time = Tick * dt;
 
-            for (int i = 0; i < prey.Length; i++)
-                preyPositions[i] = preyBodies[i].Position;
-            grid.Build(preyPositions, preyAlive);
-
-            StepPrey(decisionTime, dt);
-            StepPredators(decisionTime, dt);
+            StepPrey(decisionTime, decisionStep, dt);
+            StepPredators(decisionTime, decisionStep, dt);
 
             (preyBodies, nextPreyBodies) = (nextPreyBodies, preyBodies);
             (predatorBodies, nextPredatorBodies) = (nextPredatorBodies, predatorBodies);
 
             ResolveCaptures();
+            RebuildGrid();
+            DetectContacts(true);
 
+            EpisodeEndReason reason = EpisodeEndReason.None;
             if (prey.Length > 0 && AlivePreyCount == 0)
-                EndEpisode(EpisodeEndReason.NoPreyLeft);
+                reason = EpisodeEndReason.NoPreyLeft;
             else if (Time >= config.MaxEpisodeSeconds - dt * 0.5f)
-                EndEpisode(EpisodeEndReason.TimeLimit);
+                reason = EpisodeEndReason.TimeLimit;
+
+            if (Tick % ticksPerDecision == 0 || reason != EpisodeEndReason.None)
+                FlushEnergy();
+
+            if (reason != EpisodeEndReason.None)
+            {
+                EndReason = reason;
+                running = false;
+                EpisodeEnded?.Invoke(new EpisodeEndedEvent(Episode, Seed, Mode, Tick, Time, reason));
+            }
         }
 
-        private void StepPrey(float time, float dt)
+        private void StepPrey(float time, bool decisionStep, float dt)
         {
             PreySteeringSettings steering = config.PreySteering;
             float queryRadius = Mathf.Max(steering.PerceptionRadius, steering.SeparationRadius);
@@ -173,98 +202,79 @@ namespace Cardumen
                 }
 
                 grid.Query(body.Position, queryRadius, i, queryResults);
-                sampleBuffer.Clear();
+                perceived.Clear();
                 for (int k = 0; k < queryResults.Count; k++)
-                {
-                    AgentBody other = preyBodies[queryResults[k]];
-                    sampleBuffer.Add(new PreySample(queryResults[k], other.Position, other.Forward));
-                }
+                    perceived.Add(Perceive(queryResults[k], AgentType.Sardine, preyBodies[queryResults[k]]));
+
+                var observation = new LocalObservation(
+                    i, AgentType.Sardine, body.Position, body.Velocity, body.Forward, body.Energy,
+                    time, decisionStep, perceived, NearestThreat(body.Position));
 
                 Vector3 exploration = body.Forward + RandomOffset(behaviourRandom) * config.ExplorationNoise;
-                Vector3 desired = prey[i].Decide(
-                    new PreySample(i, body.Position, body.Forward),
-                    sampleBuffer,
-                    exploration,
-                    steering,
-                    config.SocialRules,
-                    time,
-                    NearestVisiblePredator(body.Position),
-                    body.Energy,
-                    config.DefaultManeuver);
+                MovementIntent intent = prey[i].Decide(observation, exploration);
 
-                LocomotionSettings locomotion = config.PreyLocomotion;
-                float targetSpeed = prey[i].State == PreyState.Evading ? locomotion.BurstSpeed : locomotion.CruiseSpeed;
                 float spent = 0f;
-                nextPreyBodies[i] = Integrate(body, desired, targetSpeed, locomotion, dt, ref spent);
+                nextPreyBodies[i] = Integrate(body, intent, config.PreyLocomotion, dt, ref spent);
                 PreyEnergySpent += spent;
+                preyEnergyPending[i] += nextPreyBodies[i].Energy - body.Energy;
             }
         }
 
-        private void StepPredators(float time, float dt)
+        private void StepPredators(float time, bool decisionStep, float dt)
         {
             PredatorSettings settings = config.Predator;
             LocomotionSettings locomotion = config.PredatorLocomotion;
             float cosHalfAngle = Mathf.Cos(settings.FieldOfViewHalfAngle * Mathf.Deg2Rad);
-            float avoidanceSquared = settings.AvoidanceRadius * settings.AvoidanceRadius;
+            float radiusSquared = settings.PerceptionRadius * settings.PerceptionRadius;
 
             for (int j = 0; j < predators.Length; j++)
             {
                 AgentBody body = predatorBodies[j];
 
+                // Sardines need radius and field of view; other marlins only radius.
                 grid.Query(body.Position, settings.PerceptionRadius, -1, queryResults);
-                sampleBuffer.Clear();
+                perceived.Clear();
                 for (int k = 0; k < queryResults.Count; k++)
                 {
                     AgentBody other = preyBodies[queryResults[k]];
                     if (SteeringMath.InFieldOfView(body.Position, body.Forward, other.Position, cosHalfAngle))
-                        sampleBuffer.Add(new PreySample(queryResults[k], other.Position, other.Forward));
+                        perceived.Add(Perceive(queryResults[k], AgentType.Sardine, other));
                 }
-
-                predatorBuffer.Clear();
                 for (int k = 0; k < predators.Length; k++)
                 {
-                    if (k != j && (predatorBodies[k].Position - body.Position).sqrMagnitude <= avoidanceSquared)
-                        predatorBuffer.Add(predatorBodies[k].Position);
+                    if (k != j && (predatorBodies[k].Position - body.Position).sqrMagnitude <= radiusSquared)
+                        perceived.Add(Perceive(PredatorId(k), AgentType.Marlin, predatorBodies[k]));
                 }
+
+                var observation = new LocalObservation(
+                    PredatorId(j), AgentType.Marlin, body.Position, body.Velocity, body.Forward, body.Energy,
+                    time, decisionStep, perceived, null);
 
                 PredatorAgent agent = predators[j];
                 PredatorState before = agent.State;
                 int targetBefore = agent.TargetId ?? -1;
                 Vector3 exploration = body.Forward + RandomOffset(behaviourRandom) * config.ExplorationNoise;
-                Vector3 desired = agent.Decide(
-                    new PreySample(PredatorId(j), body.Position, body.Forward),
-                    sampleBuffer,
-                    predatorBuffer,
-                    exploration,
-                    settings,
-                    time,
-                    body.Energy);
+                MovementIntent intent = agent.Decide(observation, exploration, settings, locomotion);
 
                 if (before != PredatorState.Attacking && agent.State == PredatorState.Attacking)
                 {
                     AttackAttempts++;
-                    Raise(SimulationEventType.AttackStarted, PredatorId(j), agent.TargetId ?? -1, 0f);
+                    Attack?.Invoke(new AttackEvent(Episode, Tick, Time, PredatorId(j), agent.TargetId ?? -1, AttackOutcome.Started));
                 }
                 else if (before == PredatorState.Attacking && agent.State != PredatorState.Attacking)
                 {
-                    Raise(SimulationEventType.AttackFailed, PredatorId(j), targetBefore, 0f);
+                    Attack?.Invoke(new AttackEvent(Episode, Tick, Time, PredatorId(j), targetBefore, AttackOutcome.Failed));
                 }
 
-                float targetSpeed;
-                switch (agent.State)
-                {
-                    case PredatorState.Chasing: targetSpeed = settings.ChaseSpeed; break;
-                    case PredatorState.Attacking: targetSpeed = locomotion.BurstSpeed; break;
-                    case PredatorState.Recovering: targetSpeed = settings.RecoverSpeed; break;
-                    default: targetSpeed = locomotion.CruiseSpeed; break;
-                }
-
-                nextPredatorBodies[j] = Integrate(body, desired, targetSpeed, locomotion, dt, ref predatorEnergySpent);
+                float unused = 0f;
+                nextPredatorBodies[j] = Integrate(body, intent, locomotion, dt, ref unused);
+                predatorEnergyPending[j] += nextPredatorBodies[j].Energy - body.Energy;
             }
         }
 
-        // Only attacking predators can capture. Each prey is captured once and each
-        // predator captures at most one prey per tick; closest pairs win, then lower ids.
+        // Only attacking predators can capture. Each sardine is captured once and each
+        // predator captures at most one per tick; closest pairs win, then lower ids.
+        // After the swap, next* buffers hold the previous positions.
         private void ResolveCaptures()
         {
             captureCandidates.Clear();
@@ -291,12 +301,13 @@ namespace Cardumen
                 return;
 
             captureCandidates.Sort();
-            foreach ((float distance, int j, int i) in captureCandidates)
+            foreach (var (_, j, i) in captureCandidates)
             {
                 if (!preyAlive[i] || capturedThisTick[j])
                     continue;
 
-                Raise(SimulationEventType.Capture, PredatorId(j), i, distance);
+                RaiseEnergy(i, ref preyEnergyPending[i]);
+                Captured?.Invoke(new CaptureEvent(Episode, Tick, Time, PredatorId(j), i));
                 preyAlive[i] = false;
                 capturedThisTick[j] = true;
                 AlivePreyCount--;
@@ -305,16 +316,91 @@ namespace Cardumen
             }
         }
 
-        private AgentBody Integrate(AgentBody body, Vector3 desired, float targetSpeed, LocomotionSettings locomotion, float dt, ref float energySpent)
+        // Reports pairs that started touching this tick. Captured sardines are excluded.
+        private void DetectContacts(bool raise)
         {
+            (previousContacts, contacts) = (contacts, previousContacts);
+            contacts.Clear();
+
+            float preyPair = config.PreyBodyRadius * 2f;
+            if (preyPair > 0f)
+            {
+                for (int i = 0; i < prey.Length; i++)
+                {
+                    if (!preyAlive[i])
+                        continue;
+
+                    grid.Query(preyBodies[i].Position, preyPair, i, queryResults);
+                    for (int k = 0; k < queryResults.Count; k++)
+                    {
+                        int other = queryResults[k];
+                        if (other > i)
+                            AddContact(i, other, preyBodies[i], preyBodies[other], raise);
+                    }
+                }
+            }
+
+            float mixedPair = config.PreyBodyRadius + config.PredatorBodyRadius;
+            float predatorPairSquared = 4f * config.PredatorBodyRadius * config.PredatorBodyRadius;
+            for (int j = 0; j < predators.Length; j++)
+            {
+                if (mixedPair > 0f)
+                {
+                    grid.Query(predatorBodies[j].Position, mixedPair, -1, queryResults);
+                    for (int k = 0; k < queryResults.Count; k++)
+                        AddContact(queryResults[k], PredatorId(j), preyBodies[queryResults[k]], predatorBodies[j], raise);
+                }
+
+                for (int other = j + 1; other < predators.Length; other++)
+                {
+                    if ((predatorBodies[other].Position - predatorBodies[j].Position).sqrMagnitude < predatorPairSquared)
+                        AddContact(PredatorId(j), PredatorId(other), predatorBodies[j], predatorBodies[other], raise);
+                }
+            }
+        }
+
+        // idA < idB always holds for the callers above.
+        private void AddContact(int idA, int idB, AgentBody a, AgentBody b, bool raise)
+        {
+            long key = ((long)idA << 32) | (uint)idB;
+            if (!contacts.Add(key) || !raise || previousContacts.Contains(key))
+                return;
+
+            ContactCount++;
+            Contact?.Invoke(new ContactEvent(Episode, Tick, Time, idA, idB, (a.Velocity - b.Velocity).magnitude));
+        }
+
+        private void FlushEnergy()
+        {
+            for (int i = 0; i < prey.Length; i++)
+            {
+                if (preyAlive[i])
+                    RaiseEnergy(i, ref preyEnergyPending[i]);
+            }
+            for (int j = 0; j < predators.Length; j++)
+                RaiseEnergy(PredatorId(j), ref predatorEnergyPending[j]);
+        }
+
+        private void RaiseEnergy(int agentId, ref float pending)
+        {
+            EnergyChanged?.Invoke(new EnergyChangedEvent(Episode, Tick, Time, agentId, pending));
+            pending = 0f;
+        }
+
+        private AgentBody Integrate(AgentBody body, MovementIntent intent, LocomotionSettings locomotion, float dt, ref float energySpent)
+        {
+            Vector3 desired = intent.DesiredDirection;
+            if (!(desired.sqrMagnitude < float.PositiveInfinity))
+                desired = body.Forward; // NaN or infinite intent: keep heading
             desired += SteeringMath.Containment(body.Position, config.HalfExtents, config.BoundaryMargin) * config.ContainmentWeight;
             Vector3 direction = desired.sqrMagnitude > 1e-6f ? desired.normalized : body.Forward;
             Vector3 forward = SteeringMath.RotateTowards(body.Forward, direction, locomotion.TurnRadiansPerSecond * dt);
 
             float maxSpeed = Mathf.Max(locomotion.CruiseSpeed, locomotion.BurstSpeed);
+            float targetSpeed = intent.DesiredSpeed >= 0f ? Mathf.Min(intent.DesiredSpeed, maxSpeed) : 0f; // NaN -> 0
             if (body.Energy <= 0f)
                 targetSpeed = Mathf.Min(targetSpeed, locomotion.CruiseSpeed);
-            float speed = Mathf.MoveTowards(body.Speed, Mathf.Clamp(targetSpeed, 0f, maxSpeed), locomotion.Acceleration * dt);
+            float speed = Mathf.MoveTowards(body.Speed, targetSpeed, locomotion.Acceleration * dt);
 
             float burstRange = locomotion.BurstSpeed - locomotion.CruiseSpeed;
             float exertion = burstRange > 1e-5f ? Mathf.Clamp01((speed - locomotion.CruiseSpeed) / burstRange) : 0f;
@@ -334,9 +420,9 @@ namespace Cardumen
             return new AgentBody(position, forward, speed, energy);
         }
 
-        private Vector3? NearestVisiblePredator(Vector3 position)
+        private PerceivedAgent? NearestThreat(Vector3 position)
         {
-            Vector3? nearest = null;
+            int nearest = -1;
             float bestSquared = config.PreyThreatRadius * config.PreyThreatRadius;
             for (int j = 0; j < predatorBodies.Length; j++)
             {
@@ -344,24 +430,22 @@ namespace Cardumen
                 if (distanceSquared <= bestSquared)
                 {
                     bestSquared = distanceSquared;
-                    nearest = predatorBodies[j].Position;
+                    nearest = j;
                 }
             }
-            return nearest;
+            return nearest < 0 ? (PerceivedAgent?)null : Perceive(PredatorId(nearest), AgentType.Marlin, predatorBodies[nearest]);
         }
 
-        private void EndEpisode(EpisodeEndReason reason)
+        private void RebuildGrid()
         {
-            EndReason = reason;
-            running = false;
-            Raise(SimulationEventType.EpisodeEnded, -1, -1, (int)reason);
+            for (int i = 0; i < prey.Length; i++)
+                preyPositions[i] = preyBodies[i].Position;
+            grid.Build(preyPositions, preyAlive);
         }
 
-        private void Raise(SimulationEventType type, int agentId, int otherAgentId, float value)
+        private static PerceivedAgent Perceive(int id, AgentType type, AgentBody body)
         {
-            var simulationEvent = new SimulationEvent(type, Episode, Tick, Time, agentId, otherAgentId, value);
-            events.Add(simulationEvent);
-            EventRaised?.Invoke(simulationEvent);
+            return new PerceivedAgent(id, type, body.Position, body.Velocity, body.Forward);
         }
 
         private static AgentBody Spawn(Random random, Vector3 extents, float speed)
