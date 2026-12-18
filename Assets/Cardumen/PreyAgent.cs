@@ -6,7 +6,16 @@ namespace Cardumen
     public enum PreyState
     {
         Exploring,
-        Schooling
+        Schooling,
+        Evading,
+        Recovering
+    }
+
+    public enum EvasionManeuver
+    {
+        Direct,
+        Lateral,
+        Vertical
     }
 
     public readonly struct PreySample
@@ -25,15 +34,24 @@ namespace Cardumen
 
     public sealed class PreyAgent
     {
+        private Vector3? lastSeenThreat;
+        private float lastSeenAt;
+        private float recoveryStartedAt;
+
         public PreyState State { get; private set; }
 
-        // The caller supplies same-tick, active local neighbors and integrates the returned heading.
+        // The caller supplies active local neighbors and the nearest visible threat from
+        // the same tick. Time, energy and integration belong to the simulation.
         public Vector3 Decide(
             PreySample self,
             IReadOnlyList<PreySample> localNeighbors,
             Vector3 exploration,
             PreySteeringSettings settings,
-            bool socialRules)
+            bool socialRules,
+            float simulationTime,
+            Vector3? visibleThreatPosition = null,
+            float? normalizedEnergy = null,
+            EvasionManeuver maneuver = EvasionManeuver.Direct)
         {
             Vector3 separation = Vector3.zero;
             Vector3 alignment = Vector3.zero;
@@ -68,21 +86,97 @@ namespace Cardumen
                 }
             }
 
-            State = socialCount > 0 ? PreyState.Schooling : PreyState.Exploring;
-            Vector3 heading = exploration.normalized * settings.ExplorationWeight
-                + Vector3.ClampMagnitude(separation, 1f) * settings.SeparationWeight;
+            UpdateState(socialCount > 0, simulationTime, visibleThreatPosition, normalizedEnergy, settings);
+            Vector3 heading = exploration.normalized * settings.ExplorationWeight;
 
-            if (State == PreyState.Schooling)
+            if (socialCount > 0)
             {
                 heading += alignment / socialCount * settings.AlignmentWeight;
                 heading += cohesion / (socialCount * settings.PerceptionRadius) * settings.CohesionWeight;
             }
 
+            if (State == PreyState.Evading)
+            {
+                // Keep local social steering and give evasion priority above it.
+                Vector3 evasion = EvasionDirection(self, lastSeenThreat.Value, maneuver);
+                heading = Vector3.ClampMagnitude(heading, 1f) + evasion * settings.EvasionWeight;
+            }
+
+            heading += Vector3.ClampMagnitude(separation, 1f) * settings.SeparationWeight;
             return heading.sqrMagnitude > 0.000001f ? heading.normalized : self.Forward;
+        }
+
+        private void UpdateState(
+            bool hasSocialNeighbors,
+            float time,
+            Vector3? visibleThreat,
+            float? normalizedEnergy,
+            PreySteeringSettings settings)
+        {
+            if (visibleThreat.HasValue)
+            {
+                lastSeenThreat = visibleThreat;
+                lastSeenAt = time;
+            }
+
+            if (visibleThreat.HasValue ||
+                (lastSeenThreat.HasValue && time - lastSeenAt < settings.ThreatMemorySeconds))
+            {
+                State = PreyState.Evading;
+                return;
+            }
+
+            lastSeenThreat = null;
+            if (State == PreyState.Evading)
+            {
+                recoveryStartedAt = time;
+                State = PreyState.Recovering;
+            }
+
+            if (State == PreyState.Recovering &&
+                (time - recoveryStartedAt < settings.MinimumRecoverySeconds ||
+                 normalizedEnergy < settings.RecoveryEnergyThreshold))
+                return;
+
+            State = hasSocialNeighbors ? PreyState.Schooling : PreyState.Exploring;
+        }
+
+        private static Vector3 EvasionDirection(PreySample self, Vector3 threat, EvasionManeuver maneuver)
+        {
+            Vector3 away = (self.Position - threat).normalized;
+            if (away == Vector3.zero)
+                away = self.Forward.sqrMagnitude > 0.000001f ? self.Forward.normalized : Vector3.forward;
+
+            switch (maneuver)
+            {
+                case EvasionManeuver.Lateral:
+                    Vector3 side = Vector3.Cross(Vector3.up, away).normalized;
+                    if (side == Vector3.zero)
+                    {
+                        side = new Vector3(self.Forward.x, 0f, self.Forward.z).normalized;
+                        if (side == Vector3.zero)
+                            side = Vector3.right;
+                    }
+
+                    if (Vector3.Dot(side, self.Forward) < 0f)
+                        side = -side;
+
+                    return (away + side).normalized;
+
+                case EvasionManeuver.Vertical:
+                    float verticalSign = away.y == 0f ? self.Forward.y : away.y;
+                    return (away + (verticalSign < 0f ? Vector3.down : Vector3.up)).normalized;
+
+                default:
+                    return away;
+            }
         }
 
         public void Reset()
         {
+            lastSeenThreat = null;
+            lastSeenAt = 0f;
+            recoveryStartedAt = 0f;
             State = PreyState.Exploring;
         }
     }

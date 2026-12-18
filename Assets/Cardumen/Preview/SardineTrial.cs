@@ -19,6 +19,7 @@ namespace Cardumen.Preview
         private readonly bool socialRules;
         private PreySample[] current;
         private PreySample[] next;
+        private float simulationTime;
 
         public SardineTrial(int count, int seed, PreySteeringSettings steering, bool socialRules)
         {
@@ -57,7 +58,7 @@ namespace Cardumen.Preview
                 }
 
                 Vector3 exploration = self.Forward + RandomOffset() * 0.65f;
-                Vector3 desired = agents[i].Decide(self, neighbors, exploration, steering, socialRules);
+                Vector3 desired = agents[i].Decide(self, neighbors, exploration, steering, socialRules, simulationTime);
                 desired += Containment(self.Position) * 2f;
                 Vector3 forward = desired.sqrMagnitude > 0.000001f
                     ? Vector3.RotateTowards(self.Forward, desired.normalized, TurnRadiansPerSecond * deltaTime, 0f)
@@ -66,6 +67,7 @@ namespace Cardumen.Preview
             }
 
             (current, next) = (next, current);
+            simulationTime += deltaTime;
         }
 
         private static Vector3 Containment(Vector3 position)
