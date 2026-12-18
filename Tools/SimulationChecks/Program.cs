@@ -15,6 +15,8 @@ internal static class Program
         GridChecks();
         PredatorChecks();
         WorldChecks();
+        ContractChecks();
+        DefaultScenarioSummary();
 
         Console.WriteLine();
         Console.WriteLine(failures == 0 ? $"OK: {passed} checks passed" : $"FAILED: {failures} of {passed + failures} checks");
@@ -104,59 +106,67 @@ internal static class Program
         Check("grid returns nothing far away", fromGrid.Count == 0);
     }
 
+    private static PerceivedAgent Sardine(int id, Vector3 position) => new PerceivedAgent(id, AgentType.Sardine, position, Vector3.zero, Vector3.forward);
+
+    private static LocalObservation MarlinView(float time, float energy, params PerceivedAgent[] neighbors)
+    {
+        return new LocalObservation(100, AgentType.Marlin, Vector3.zero, Vector3.forward * 3f, Vector3.forward, energy, time, false, neighbors, null);
+    }
+
     private static void PredatorChecks()
     {
         Console.WriteLine("PredatorAgent FSM");
         var settings = new PredatorSettings();
-        var none = new List<PreySample>();
-        var noPredators = new List<Vector3>();
-        var self = new PreySample(100, Vector3.zero, Vector3.forward);
+        var locomotion = new SimulationConfig().PredatorLocomotion;
         var agent = new PredatorAgent();
         agent.Reset();
 
-        agent.Decide(self, none, noPredators, Vector3.forward, settings, 0f, 1f);
-        Check("explores without visible prey", agent.State == PredatorState.Exploring);
+        MovementIntent intent = agent.Decide(MarlinView(0f, 1f), Vector3.forward, settings, locomotion);
+        Check("explores without visible prey, at cruise speed", agent.State == PredatorState.Exploring && intent.DesiredSpeed == locomotion.CruiseSpeed);
 
-        var far = new List<PreySample> { new PreySample(3, new Vector3(0, 0, 10), Vector3.forward), new PreySample(1, new Vector3(0, 2, 8), Vector3.forward) };
-        Vector3 heading = agent.Decide(self, far, noPredators, Vector3.right, settings, 0.1f, 1f);
-        Check("chases when prey is visible", agent.State == PredatorState.Chasing);
+        intent = agent.Decide(MarlinView(0.1f, 1f, Sardine(3, new Vector3(0, 0, 10)), Sardine(1, new Vector3(0, 2, 8))), Vector3.right, settings, locomotion);
+        Check("chases when prey is visible, at chase speed", agent.State == PredatorState.Chasing && intent.DesiredSpeed == settings.ChaseSpeed);
         Check("targets the nearest visible prey", agent.TargetId == 1);
-        Check("chase heading points at the target", Vector3.Dot(heading, new Vector3(0, 2, 8).normalized) > 0.99f);
+        Check("chase heading points at the target", Vector3.Dot(intent.DesiredDirection, new Vector3(0, 2, 8).normalized) > 0.99f);
 
-        var tie = new List<PreySample> { new PreySample(4, new Vector3(0, 0, 9), Vector3.forward), new PreySample(6, new Vector3(0, 0, -9), Vector3.forward) };
         var tieAgent = new PredatorAgent();
         tieAgent.Reset();
-        tieAgent.Decide(self, tie, noPredators, Vector3.forward, settings, 0f, 1f);
+        tieAgent.Decide(MarlinView(0f, 1f, Sardine(4, new Vector3(0, 0, 9)), Sardine(6, new Vector3(0, 0, -9))), Vector3.forward, settings, locomotion);
         Check("ties pick the lowest id", tieAgent.TargetId == 4);
 
-        agent.Decide(self, none, noPredators, Vector3.right, settings, 0.2f, 1f);
+        var marlinOnly = new PredatorAgent();
+        marlinOnly.Reset();
+        marlinOnly.Decide(MarlinView(0f, 1f, new PerceivedAgent(101, AgentType.Marlin, new Vector3(0, 0, 3), Vector3.zero, Vector3.forward)), Vector3.forward, settings, locomotion);
+        Check("never targets another marlin", marlinOnly.State == PredatorState.Exploring && marlinOnly.TargetId == null);
+
+        agent.Decide(MarlinView(0.2f, 1f), Vector3.right, settings, locomotion);
         Check("keeps chasing from memory after losing sight", agent.State == PredatorState.Chasing && agent.TargetId == 1);
-        agent.Decide(self, none, noPredators, Vector3.right, settings, 0.2f + settings.TargetMemorySeconds + 0.01f, 1f);
+        agent.Decide(MarlinView(0.2f + settings.TargetMemorySeconds + 0.01f, 1f), Vector3.right, settings, locomotion);
         Check("returns to exploring when memory expires", agent.State == PredatorState.Exploring && agent.TargetId == null);
 
-        var close = new List<PreySample> { new PreySample(2, new Vector3(0, 0, 2), Vector3.forward) };
-        agent.Decide(self, close, noPredators, Vector3.right, settings, 3f, settings.MinEnergyToAttack - 0.01f);
+        PerceivedAgent close = Sardine(2, new Vector3(0, 0, 2));
+        agent.Decide(MarlinView(3f, settings.MinEnergyToAttack - 0.01f, close), Vector3.right, settings, locomotion);
         Check("does not attack with low energy", agent.State == PredatorState.Chasing);
-        agent.Decide(self, close, noPredators, Vector3.right, settings, 3.02f, 1f);
-        Check("attacks a close visible prey", agent.State == PredatorState.Attacking);
-        agent.Decide(self, none, noPredators, Vector3.right, settings, 3.04f, 1f);
+        intent = agent.Decide(MarlinView(3.02f, 1f, close), Vector3.right, settings, locomotion);
+        Check("attacks a close visible prey at burst speed", agent.State == PredatorState.Attacking && intent.DesiredSpeed == locomotion.BurstSpeed);
+        agent.Decide(MarlinView(3.04f, 1f), Vector3.right, settings, locomotion);
         Check("stays committed during the lunge", agent.State == PredatorState.Attacking);
-        agent.Decide(self, close, noPredators, Vector3.right, settings, 3.021f + settings.AttackDurationSeconds, 1f);
-        Check("failed attack ends in recovery", agent.State == PredatorState.Recovering);
-        agent.Decide(self, close, noPredators, Vector3.right, settings, 3.02f + settings.AttackDurationSeconds + settings.RecoverySeconds + 0.1f, settings.RecoveryEnergyThreshold - 0.01f);
+        intent = agent.Decide(MarlinView(3.021f + settings.AttackDurationSeconds, 1f, close), Vector3.right, settings, locomotion);
+        Check("failed attack ends in recovery at low speed", agent.State == PredatorState.Recovering && intent.DesiredSpeed == settings.RecoverSpeed);
+        agent.Decide(MarlinView(3.02f + settings.AttackDurationSeconds + settings.RecoverySeconds + 0.1f, settings.RecoveryEnergyThreshold - 0.01f, close), Vector3.right, settings, locomotion);
         Check("recovery waits for energy", agent.State == PredatorState.Recovering);
-        agent.Decide(self, close, noPredators, Vector3.right, settings, 10f, 1f);
+        agent.Decide(MarlinView(10f, 1f, close), Vector3.right, settings, locomotion);
         Check("leaves recovery after cooldown and energy", agent.State != PredatorState.Recovering);
 
         var tired = new PredatorAgent();
         tired.Reset();
-        tired.Decide(self, far, noPredators, Vector3.forward, settings, 0f, 0f);
+        tired.Decide(MarlinView(0f, 0f, Sardine(3, new Vector3(0, 0, 10))), Vector3.forward, settings, locomotion);
         Check("exhausted predator gives up the chase", tired.State == PredatorState.Recovering);
 
         var crowded = new PredatorAgent();
         crowded.Reset();
-        Vector3 away = crowded.Decide(self, none, new List<Vector3> { new Vector3(0.5f, 0f, 0f) }, Vector3.forward, settings, 0f, 1f);
-        Check("avoids nearby predators", away.x < 0f);
+        intent = crowded.Decide(MarlinView(0f, 1f, new PerceivedAgent(101, AgentType.Marlin, new Vector3(0.5f, 0f, 0f), Vector3.zero, Vector3.forward)), Vector3.forward, settings, locomotion);
+        Check("avoids nearby predators", intent.DesiredDirection.x < 0f);
     }
 
     private static void WorldChecks()
@@ -181,26 +191,13 @@ internal static class Program
             c.Step();
         Check("different seed gives a different trajectory", !SameBodies(a.PreyBodies, c.PreyBodies));
 
-        // Long run with several predators: invariants every tick.
+        // Long run with several predators: invariants every tick and event bookkeeping.
         SimulationConfig busy = NewConfig(preyCount: 60, predatorCount: 5, seconds: 90f);
         busy.HalfExtents = new Vector3(15f, 8f, 15f);
         var world = new SimulationWorld(busy);
-        var captured = new HashSet<int>();
-        int captureEvents = 0, attackStarts = 0, attackFails = 0;
-        bool aliveWhenRaised = true, duplicate = false;
-        world.EventRaised += e =>
-        {
-            if (e.Type == SimulationEventType.Capture)
-            {
-                captureEvents++;
-                aliveWhenRaised &= world.IsPreyAlive(e.OtherAgentId);
-                duplicate |= !captured.Add(e.OtherAgentId);
-            }
-            else if (e.Type == SimulationEventType.AttackStarted) attackStarts++;
-            else if (e.Type == SimulationEventType.AttackFailed) attackFails++;
-        };
+        var log = new EventLog(world);
 
-        world.ResetEpisode(0, 99);
+        world.ResetEpisode(0, 99, RunMode.Evaluate);
         float minY = float.MaxValue, maxY = float.MinValue;
         bool finite = true, bounded = true, energyOk = true, frozen = true;
         var statesSeen = new HashSet<PredatorState>();
@@ -236,33 +233,50 @@ internal static class Program
             }
         }
 
-        Console.WriteLine($"       run: {ticks} ticks, {world.Captures} captures, {world.AttackAttempts} attacks, {world.AlivePreyCount}/{world.PreyCount} alive, end={world.EndReason}, y range [{minY:F1}, {maxY:F1}]");
+        Console.WriteLine($"       run: {ticks} ticks, {world.Captures} captures, {world.AttackAttempts} attacks, {world.ContactCount} contacts, {world.AlivePreyCount}/{world.PreyCount} alive, end={world.EndReason}, y range [{minY:F1}, {maxY:F1}]");
         Check("positions vary on Y (real 3D motion)", maxY - minY > 5f);
         Check("no NaN/Infinity", finite);
         Check("everyone stays inside the volume", bounded);
         Check("energy stays in [0, 1]", energyOk);
         Check("captures happen", world.Captures > 0);
-        Check("each prey is captured once", !duplicate);
-        Check("capture event arrives while prey is still alive", aliveWhenRaised);
-        Check("alive + captured = initial", world.AlivePreyCount + world.Captures == world.PreyCount && captureEvents == world.Captures);
+        Check("each prey is captured once", !log.DuplicateCapture);
+        Check("capture event arrives while prey is still alive", log.AliveWhenCaptured);
+        Check("alive + captured = initial", world.AlivePreyCount + world.Captures == world.PreyCount && log.Captures == world.Captures);
         Check("captured prey no longer move", frozen);
-        Check("attacks started >= captures", attackStarts == world.AttackAttempts && attackStarts >= world.Captures);
-        Check("every attack ends in capture or failure (+ at most one per predator still running)", attackStarts - world.Captures - attackFails <= world.PredatorCount && attackStarts - world.Captures - attackFails >= 0);
+        Check("captured prey get EnergyChanged right before Capture, nothing after", log.EnergyRightBeforeCapture && !log.EventAfterCapture);
+        Check("attacks started = counter, >= captures", log.AttackStarts == world.AttackAttempts && log.AttackStarts >= world.Captures);
+        Check("every attack ends in capture or failure (+ at most one per predator still running)",
+            log.AttackStarts - world.Captures - log.AttackFails >= 0 && log.AttackStarts - world.Captures - log.AttackFails <= world.PredatorCount);
         Check("predators visit all four states", statesSeen.Count == 4, string.Join(",", statesSeen));
         Check("episode ended with a reason", world.EndReason != EpisodeEndReason.None);
+        Check("one EpisodeStarted and one EpisodeEnded with seed and mode",
+            log.Started.Count == 1 && log.Ended.Count == 1 &&
+            log.Started[0].Seed == 99 && log.Started[0].Mode == RunMode.Evaluate &&
+            log.Ended[0].Seed == 99 && log.Ended[0].Mode == RunMode.Evaluate && log.Ended[0].Reason == world.EndReason &&
+            Mathf.Approximately(log.Ended[0].Time, world.Time));
+        Check("contacts are reported with ordered ids", world.ContactCount > 0 && log.Contacts == world.ContactCount && log.ContactIdsOrdered);
+
+        // Energy bookkeeping: the sum of signed deltas equals final - initial for each agent.
+        bool energyBalances = true;
+        for (int i = 0; i < world.PreyCount; i++)
+            energyBalances &= Mathf.Abs(log.EnergySum(i) - (world.PreyBodies[i].Energy - 1f)) < 1e-3f;
+        for (int j = 0; j < world.PredatorCount; j++)
+            energyBalances &= Mathf.Abs(log.EnergySum(world.PredatorId(j)) - (world.PredatorBodies[j].Energy - 1f)) < 1e-3f;
+        Check("EnergyChanged deltas add up to the final energy", energyBalances);
+        Check("regular EnergyChanged only at 0.5 s boundaries", log.EnergyOffBoundary == 0, $"{log.EnergyOffBoundary} off-boundary");
 
         int tickAtEnd = world.Tick;
         world.Step();
         Check("Step after the end does nothing", world.Tick == tickAtEnd);
 
-        // Reset reproduces the same start as a fresh world, keeping agent objects.
-        PreyAgent sameAgent = world.GetPrey(0);
+        // Reset reproduces the same start as a fresh world, keeping controllers.
+        IPreyController sameController = world.GetPrey(0);
         world.ResetEpisode(1, 99);
         var fresh = new SimulationWorld(busy);
         fresh.ResetEpisode(0, 99);
         Check("reset restores the seeded start", SameBodies(world.PreyBodies, fresh.PreyBodies) && SameBodies(world.PredatorBodies, fresh.PredatorBodies));
-        Check("reset revives every prey and clears counters", world.AlivePreyCount == world.PreyCount && world.Captures == 0 && world.Tick == 0 && world.Episode == 1);
-        Check("reset keeps the same agent objects", ReferenceEquals(sameAgent, world.GetPrey(0)) && world.GetPrey(0).State == PreyState.Exploring);
+        Check("reset revives every prey and clears counters", world.AlivePreyCount == world.PreyCount && world.Captures == 0 && world.ContactCount == 0 && world.Tick == 0 && world.Episode == 1);
+        Check("reset keeps the same controllers", ReferenceEquals(sameController, world.GetPrey(0)) && world.GetPrey(0).State == PreyState.Exploring);
         for (int t = 0; t < 300; t++)
         {
             world.Step();
@@ -271,8 +285,7 @@ internal static class Program
         Check("a reset world replays like a fresh one", SameBodies(world.PreyBodies, fresh.PreyBodies));
 
         // Without predators nobody is captured and nobody evades.
-        SimulationConfig calm = NewConfig(preyCount: 30, predatorCount: 0, seconds: 20f);
-        var quiet = new SimulationWorld(calm);
+        var quiet = new SimulationWorld(NewConfig(preyCount: 30, predatorCount: 0, seconds: 20f));
         quiet.ResetEpisode(0, 5);
         bool evaded = false;
         while (!quiet.IsEpisodeOver)
@@ -282,8 +295,80 @@ internal static class Program
                 evaded |= quiet.GetPrey(i).State == PreyState.Evading;
         }
         Check("no predators: no captures, no evasion, ends by time", quiet.Captures == 0 && !evaded && quiet.EndReason == EpisodeEndReason.TimeLimit);
+    }
 
-        // Informational: default scene configuration over a few seeds.
+    private static void ContractChecks()
+    {
+        Console.WriteLine("Contract (LocalObservation, scenarios)");
+        SimulationConfig config = NewConfig(preyCount: 40, predatorCount: 2, seconds: 30f);
+        config.HalfExtents = new Vector3(15f, 8f, 15f);
+        var probes = new ProbeController[config.PreyCount];
+        for (int i = 0; i < probes.Length; i++)
+            probes[i] = new ProbeController(config);
+
+        var world = new SimulationWorld(config, probes);
+        foreach (ProbeController probe in probes)
+            probe.World = world;
+        world.ResetEpisode(0, 3);
+        while (!world.IsEpisodeOver)
+            world.Step();
+
+        bool valid = true, decisionsOk = true;
+        int sawThreat = 0;
+        foreach (ProbeController probe in probes)
+        {
+            valid &= probe.Valid;
+            sawThreat += probe.ThreatsSeen;
+            if (world.IsPreyAlive(probe.Id))
+                decisionsOk &= probe.DecisionSteps == 60; // 30 s / 0.5 s
+        }
+        Check("custom controllers are used for every sardine", probes[0].Calls > 0);
+        Check("observation: own id/type/energy, neighbors are live sardines within radius, not self", valid, probes[0].Problem ?? "");
+        Check("observation: threat is a marlin within PreyThreatRadius", sawThreat > 0 && valid);
+        Check("IsDecisionStep fires every 0.5 s (60 times in 30 s)", decisionsOk);
+
+        var independent = NewConfig(preyCount: 30, predatorCount: 0, seconds: 20f);
+        independent.Scenario = Scenario.Independent;
+        var aWorld = new SimulationWorld(independent);
+        aWorld.ResetEpisode(0, 8);
+        bool schooled = false;
+        while (!aWorld.IsEpisodeOver)
+        {
+            aWorld.Step();
+            for (int i = 0; i < aWorld.PreyCount; i++)
+                schooled |= aWorld.GetPrey(i).State == PreyState.Schooling;
+        }
+        Check("scenario A has no social rules (nobody schools)", !independent.SocialRules && !schooled);
+
+        var social = NewConfig(preyCount: 30, predatorCount: 0, seconds: 20f);
+        var bWorld = new SimulationWorld(social);
+        bWorld.ResetEpisode(0, 8);
+        schooled = false;
+        while (!bWorld.IsEpisodeOver)
+        {
+            bWorld.Step();
+            for (int i = 0; i < bWorld.PreyCount; i++)
+                schooled |= bWorld.GetPrey(i).State == PreyState.Schooling;
+        }
+        Check("scenario B schools; only C uses learning", social.SocialRules && schooled && !social.UsesLearning &&
+            new SimulationConfig { Scenario = Scenario.Adaptive }.UsesLearning);
+
+        // Mode is a reset argument and never changes the physics.
+        var train = new SimulationWorld(social);
+        var evaluate = new SimulationWorld(social);
+        train.ResetEpisode(0, 21, RunMode.Train);
+        evaluate.ResetEpisode(0, 21, RunMode.Evaluate);
+        for (int t = 0; t < 300; t++)
+        {
+            train.Step();
+            evaluate.Step();
+        }
+        Check("Train and Evaluate run identical physics for the rule-based controller", SameBodies(train.PreyBodies, evaluate.PreyBodies) && evaluate.Mode == RunMode.Evaluate);
+    }
+
+    private static void DefaultScenarioSummary()
+    {
+        Console.WriteLine("Default scene configuration (informational)");
         var defaults = new SimulationWorld(new SimulationConfig());
         for (int seed = 1; seed <= 5; seed++)
         {
@@ -291,8 +376,129 @@ internal static class Program
             var stopwatch = System.Diagnostics.Stopwatch.StartNew();
             while (!defaults.IsEpisodeOver)
                 defaults.Step();
-            Console.WriteLine($"       default seed {seed}: {defaults.Captures}/{defaults.PreyCount} captured, {defaults.AttackAttempts} attacks, prey energy spent {defaults.PreyEnergySpent:F1}, {stopwatch.ElapsedMilliseconds} ms for {defaults.Tick} ticks");
+            Console.WriteLine($"       seed {seed}: {defaults.Captures}/{defaults.PreyCount} captured, {defaults.AttackAttempts} attacks, {defaults.ContactCount} contacts, prey energy spent {defaults.PreyEnergySpent:F1}, {stopwatch.ElapsedMilliseconds} ms for {defaults.Tick} ticks");
         }
+    }
+
+    // Wraps the rule-based controller and validates every observation it receives.
+    private sealed class ProbeController : IPreyController
+    {
+        private readonly RuleBasedPreyController inner;
+        private readonly SimulationConfig config;
+        private int id = -1;
+
+        public ProbeController(SimulationConfig config)
+        {
+            this.config = config;
+            inner = new RuleBasedPreyController(config);
+        }
+
+        public SimulationWorld World;
+        public int Id => id;
+        public int Calls;
+        public int DecisionSteps;
+        public int ThreatsSeen;
+        public bool Valid = true;
+        public string Problem;
+        public PreyState State => inner.State;
+
+        public MovementIntent Decide(in LocalObservation o, Vector3 exploration)
+        {
+            Calls++;
+            if (id < 0)
+                id = o.AgentId;
+            if (o.IsDecisionStep)
+                DecisionSteps++;
+
+            AgentBody self = World.PreyBodies[o.AgentId];
+            Expect(o.AgentId == id && o.Type == AgentType.Sardine, "id/type");
+            Expect(World.IsPreyAlive(o.AgentId), "dead prey asked to decide");
+            Expect(o.Position == self.Position && o.Energy == self.Energy && o.Velocity == self.Velocity, "self state");
+
+            float radius = Mathf.Max(config.PreySteering.PerceptionRadius, config.PreySteering.SeparationRadius);
+            for (int i = 0; i < o.Neighbors.Count; i++)
+            {
+                PerceivedAgent n = o.Neighbors[i];
+                Expect(n.Type == AgentType.Sardine && n.Id != o.AgentId, "neighbor type/self");
+                Expect(World.IsPreyAlive(n.Id), "dead neighbor");
+                Expect((n.Position - o.Position).magnitude <= radius + 1e-4f, "neighbor beyond radius");
+            }
+
+            if (o.NearestThreat.HasValue)
+            {
+                ThreatsSeen++;
+                PerceivedAgent threat = o.NearestThreat.Value;
+                Expect(threat.Type == AgentType.Marlin && threat.Id >= World.PreyCount, "threat type/id");
+                Expect((threat.Position - o.Position).magnitude <= config.PreyThreatRadius + 1e-4f, "threat beyond radius");
+            }
+
+            return inner.Decide(o, exploration);
+        }
+
+        public void ResetEpisode() => inner.ResetEpisode();
+
+        private void Expect(bool condition, string what)
+        {
+            if (!condition && Valid)
+            {
+                Valid = false;
+                Problem = what;
+            }
+        }
+    }
+
+    // Subscribes to every typed event and checks ordering rules as they arrive.
+    private sealed class EventLog
+    {
+        private readonly SimulationWorld world;
+        private readonly HashSet<int> captured = new HashSet<int>();
+        private readonly Dictionary<int, float> energy = new Dictionary<int, float>();
+        private (int agent, int tick) lastEnergy = (-1, -1);
+
+        public EventLog(SimulationWorld world)
+        {
+            this.world = world;
+            world.EpisodeStarted += e => Started.Add(e);
+            world.EpisodeEnded += e => Ended.Add(e);
+            world.Attack += e =>
+            {
+                if (e.Outcome == AttackOutcome.Started) AttackStarts++;
+                else AttackFails++;
+            };
+            world.Contact += e =>
+            {
+                Contacts++;
+                ContactIdsOrdered &= e.AgentA < e.AgentB;
+                EventAfterCapture |= captured.Contains(e.AgentA) || captured.Contains(e.AgentB);
+            };
+            world.EnergyChanged += e =>
+            {
+                EventAfterCapture |= captured.Contains(e.AgentId);
+                energy[e.AgentId] = EnergySum(e.AgentId) + e.Delta;
+                lastEnergy = (e.AgentId, e.Tick);
+                bool boundary = e.Tick % world.Config.TicksPerDecision == 0;
+                bool final = world.Time >= world.Config.MaxEpisodeSeconds - world.Config.TimeStep * 0.5f || world.AlivePreyCount == 0;
+                if (!boundary && !final)
+                    EnergyOffBoundary++; // allowed only right before a capture (undone below)
+            };
+            world.Captured += e =>
+            {
+                Captures++;
+                AliveWhenCaptured &= world.IsPreyAlive(e.PreyId);
+                DuplicateCapture |= !captured.Add(e.PreyId);
+                bool energyFirst = lastEnergy == (e.PreyId, e.Tick);
+                EnergyRightBeforeCapture &= energyFirst;
+                if (energyFirst && e.Tick % world.Config.TicksPerDecision != 0)
+                    EnergyOffBoundary--; // that one was the pre-capture flush
+            };
+        }
+
+        public readonly List<EpisodeStartedEvent> Started = new List<EpisodeStartedEvent>();
+        public readonly List<EpisodeEndedEvent> Ended = new List<EpisodeEndedEvent>();
+        public int Captures, AttackStarts, AttackFails, Contacts, EnergyOffBoundary;
+        public bool AliveWhenCaptured = true, DuplicateCapture, EnergyRightBeforeCapture = true, EventAfterCapture, ContactIdsOrdered = true;
+
+        public float EnergySum(int agentId) => energy.TryGetValue(agentId, out float sum) ? sum : 0f;
     }
 
     private static SimulationConfig NewConfig(int preyCount, int predatorCount, float seconds)
