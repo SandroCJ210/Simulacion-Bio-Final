@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
+using System.Linq;
 using Cardumen;
 using UnityEngine;
 using Random = System.Random;
@@ -16,6 +18,7 @@ internal static class Program
         PredatorChecks();
         WorldChecks();
         ContractChecks();
+        LearningChecks();
         DefaultScenarioSummary();
 
         Console.WriteLine();
@@ -364,6 +367,130 @@ internal static class Program
             evaluate.Step();
         }
         Check("Train and Evaluate run identical physics for the rule-based controller", SameBodies(train.PreyBodies, evaluate.PreyBodies) && evaluate.Mode == RunMode.Evaluate);
+    }
+
+    private static void LearningChecks()
+    {
+        Console.WriteLine("Scenario C Q-Learning");
+        var table = new QTable();
+        table.Update(0, 3, 2f, null, 0.5f, 0.9f);
+        table.Update(6, 1, 3f, 0, 0.5f, 0.9f);
+        Check("Q arithmetic bootstraps from valid next actions", Math.Abs(table.Get(6, 1) - 1.95f) < 1e-5f);
+        table.Update(6, 1, -10f, null, 1f, 0.9f);
+        Check("terminal Q update has no bootstrap", table.Get(6, 1) == -10f);
+        var rng = new Random(42);
+        bool masked = true;
+        for (int i = 0; i < 100; i++)
+            masked &= table.Select(0, 1f, rng) % 3 == 0;
+        Check("exploration respects the no-threat action mask", masked);
+        Check("greedy action chooses highest valid Q", table.Select(0, 0f, rng) == 3);
+        table.Update(0, 1, 100f, null, 1f, 0f);
+        table.Update(6, 2, 0f, 0, 1f, 1f);
+        Check("bootstrap ignores invalid actions even with higher values", table.Get(6, 2) == 1f);
+
+        var config = NewConfig(preyCount: 2, predatorCount: 0, seconds: 1.2f);
+        config.Scenario = Scenario.Adaptive;
+        var observed = new LocalObservation(0, AgentType.Sardine, Vector3.zero, Vector3.zero, Vector3.forward,
+            1f, 0f, true, Array.Empty<PerceivedAgent>(), null);
+        var directions = new[] { Vector3.forward, Vector3.back, Vector3.right, Vector3.left, Vector3.up, Vector3.down };
+        var sectors = new HashSet<int>();
+        foreach (Vector3 direction in directions)
+        {
+            sectors.Add(QState.Encode(observed, direction * (config.PreyThreatRadius * 0.25f), config));
+            sectors.Add(QState.Encode(observed, direction * (config.PreyThreatRadius * 0.75f), config));
+        }
+        Check("state encoder distinguishes all twelve threat categories and absence",
+            sectors.Count == 12 && sectors.All(value => value >= 6 && value < QState.StateCount) &&
+            QState.Encode(observed, null, config) < 6);
+        var world = new SimulationWorld(config);
+        var first = (QLearningPreyController)world.GetPrey(0);
+        var second = (QLearningPreyController)world.GetPrey(1);
+        Check("scenario C uses independent per-fish tables", !ReferenceEquals(first.Table, second.Table));
+        world.ResetEpisode(0, 19, RunMode.Train);
+        world.Step();
+        int action = first.CurrentAction;
+        for (int i = 1; i < config.TicksPerDecision; i++)
+            world.Step();
+        Check("one action held until the decision boundary", first.CurrentAction == action && first.Updates == 0);
+        while (!world.IsEpisodeOver)
+            world.Step();
+        Check("time limit closes partial interval exactly once", first.Updates == 3 && second.Updates == 3);
+        float[] learned = first.Table.CopyValues();
+        Check("real survival feedback updates Q", learned.Any(value => value > 0f));
+        world.ResetEpisode(1, 20, RunMode.Evaluate);
+        Check("episode reset retains learned values", learned.SequenceEqual(first.Table.CopyValues()));
+        while (!world.IsEpisodeOver)
+            world.Step();
+        Check("evaluation is frozen", first.Updates == 3 && learned.SequenceEqual(first.Table.CopyValues()));
+
+        string path = Path.Combine(Path.GetTempPath(), "cardumen-check-" + Guid.NewGuid().ToString("N") + ".bin");
+        try
+        {
+            world.ResetEpisode(2, 21, RunMode.Train);
+            while (!world.IsEpisodeOver)
+                world.Step();
+            learned = first.Table.CopyValues();
+            QLearningCheckpoint.Save(world, path);
+            QLearningCheckpoint.Save(world, path);
+            var restored = new SimulationWorld(config);
+            var saved = QLearningCheckpoint.Load(restored, path);
+            var restoredFirst = (QLearningPreyController)restored.GetPrey(0);
+            Check("checkpoint round-trips all tables and metadata", saved.Episode == 2 && saved.Seed == 21 &&
+                learned.SequenceEqual(restoredFirst.Table.CopyValues()) &&
+                second.Table.CopyValues().SequenceEqual(((QLearningPreyController)restored.GetPrey(1)).Table.CopyValues()) &&
+                restoredFirst.Updates == first.Updates);
+            config.Learning.EnergyThreshold = 0.4f;
+            bool rejected = false;
+            try { QLearningCheckpoint.Load(restored, path); }
+            catch (InvalidDataException) { rejected = true; }
+            Check("checkpoint rejects incompatible state mapping without changing Q", rejected && learned.SequenceEqual(restoredFirst.Table.CopyValues()));
+            QLearningCheckpoint.Clear(restored);
+            Check("explicit clear resets Q and training counter", restoredFirst.Updates == 0 && restoredFirst.Table.CopyValues().All(value => value == 0f));
+        }
+        finally
+        {
+            if (File.Exists(path))
+                File.Delete(path);
+        }
+
+        var risky = NewConfig(preyCount: 40, predatorCount: 3, seconds: 45f);
+        risky.Scenario = Scenario.Adaptive;
+        risky.HalfExtents = new Vector3(12f, 7f, 12f);
+        var hunt = new SimulationWorld(risky);
+        var captureUpdates = new Dictionary<int, long>();
+        bool terminalOnce = true;
+        hunt.Captured += e =>
+        {
+            var fish = (QLearningPreyController)hunt.GetPrey(e.PreyId);
+            long expected = (e.Tick + risky.TicksPerDecision - 1) / risky.TicksPerDecision;
+            terminalOnce &= fish.Updates == expected && !captureUpdates.ContainsKey(e.PreyId);
+            captureUpdates[e.PreyId] = fish.Updates;
+        };
+        hunt.ResetEpisode(0, 99, RunMode.Train);
+        while (!hunt.IsEpisodeOver)
+            hunt.Step();
+        Check("real captures close the pending transition exactly once", hunt.Captures > 0 && terminalOnce &&
+            captureUpdates.All(pair => ((QLearningPreyController)hunt.GetPrey(pair.Key)).Updates == pair.Value));
+        Check("captured fish retain negative Q feedback", captureUpdates.Keys.All(id =>
+            ((QLearningPreyController)hunt.GetPrey(id)).Table.CopyValues().Any(value => value < 0f)));
+        string capturePath = Path.Combine(Path.GetTempPath(), "cardumen-capture-" + Guid.NewGuid().ToString("N") + ".bin");
+        try
+        {
+            QLearningCheckpoint.Save(hunt, capturePath);
+            var captureRestored = new SimulationWorld(risky);
+            QLearningCheckpoint.Load(captureRestored, capturePath);
+            Check("checkpoint includes captured sardines' exact tables", captureUpdates.Keys.All(id =>
+                ((QLearningPreyController)hunt.GetPrey(id)).Table.CopyValues().SequenceEqual(
+                    ((QLearningPreyController)captureRestored.GetPrey(id)).Table.CopyValues())));
+        }
+        finally
+        {
+            if (File.Exists(capturePath))
+                File.Delete(capturePath);
+        }
+        hunt.ResetEpisode(1, 100, RunMode.Evaluate);
+        Check("captured fish revive with retained training tables", captureUpdates.All(pair =>
+            hunt.IsPreyAlive(pair.Key) && ((QLearningPreyController)hunt.GetPrey(pair.Key)).Updates == pair.Value));
     }
 
     private static void DefaultScenarioSummary()
