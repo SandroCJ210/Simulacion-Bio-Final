@@ -1,0 +1,1 @@
+run_id,scenario,mode,seed,episode,tick,sim_time_s,event_type,agent_id,other_agent_id,event_value
