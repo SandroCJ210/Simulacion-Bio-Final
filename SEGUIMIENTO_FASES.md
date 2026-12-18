@@ -61,13 +61,17 @@ La fase 3 demuestra aprendizaje funcional y persistencia. La comparación contro
 - [x] Persona 1: diagnóstico de recompensa individual acumulada y huella SHA-256 de tablas Q y contadores de actualización por ID, incluidos los capturados (`QLearningDiagnostics`). Comprobado que cambia en Train, permanece igual en Evaluate y se conserva al cargar un checkpoint. La suite del motor pasa 84 comprobaciones.
 - [x] Persona 1: script de análisis reproducible `Tools/Analysis/analyze.py` y contrato de exportación en `Tools/Analysis/README.md`. Valida CSV, separación de semillas, emparejamiento A/B/C, integridad temporal, población y congelación de Q cuando se incluyen ambas huellas. Calcula resúmenes, diferencias emparejadas, bootstrap descriptivo y gráficos (Matplotlib requerido).
 - [x] Seis pruebas automatizadas de validación y estadística con registros sintéticos de prueba. Ejecutar `python -B -m unittest discover -s Tools/Analysis -v`.
-- [ ] **Persona 2, P2.4:** implementar el ejecutor rápido de experimentos y registrador de métricas; ejecutar lote mínimo y entregar `timeseries.csv`, `episodes.csv` y `config.json` de la misma ejecución, con el checkpoint de entrenamiento. El repositorio aún no contiene el ejecutor ni los CSV. Incluir `q_digest_before` y `q_digest_after` para verificar la evaluación congelada desde los datos.
-- [ ] Ejecutar el análisis sobre los CSV reales, producir las gráficas, revisar cobertura y limitaciones y documentar resultados A/B/C. Requiere la entrega anterior y Matplotlib (no instalado en el entorno actual). No se generaron datos ni conclusiones experimentales en esta fase.
+- [x] **Persona 2, P2.4:** ejecutor headless `ExperimentRunner` y métricas `SchoolMetrics` (`Assets/Cardumen/Experiments`), con la consola `Tools/ExperimentCli/Run.ps1`. El ejecutor entrena C, guarda el checkpoint, lo recarga y evalúa A/B/C con las mismas semillas reservadas. Exporta `episodes.csv`, `timeseries.csv`, `events.csv`, `config.json` y `checkpoint_q.bin`, incluidos `q_digest_before/after`. Las métricas y el protocolo están documentados en `Tools/ExperimentCli/README.md`. Hay 13 comprobaciones nuevas (97 en total).
+- [x] Lotes reales en `Results/` (30 sardinas, 60 s, semillas de evaluación 1–20): `principal_1m_t500`, `curva_t0`, `curva_t100`, `curva_t1500`, `presion_3m_t500` y `control_sin_depredador`. `analyze.py` valida los cuatro lotes con entrenamiento y confirma Q congelada. A y B dan resultados idénticos en lotes independientes, lo que comprueba el determinismo. Resultados y limitaciones en `Docs/Articulo/03_resultados.md`.
+- [x] Análisis complementario: `compare_runs.py` (curva de evaluación y diferencias emparejadas entre lotes), `plot_series.py` (series del control) e `inspect_policy.py` (cobertura de Q y acciones preferidas). Python 3.12 + Matplotlib 3.11 se ejecutaron desde una copia portátil, sin instalación en el sistema.
+- [x] Rendimiento (P2.5) en i5-10300H, 1 hilo, sin render: 0.15 ms por tick con 30 sardinas, 1 ms con 100 y 10 ms con 300 (crecimiento casi cuadrático en cardúmenes densos). Detalle en `Docs/Articulo/03_resultados.md`.
+- [ ] Revisión de Persona 1: interpretación del aprendizaje y posible ajuste de recompensa o entrenamiento. La señal de captura es escasa, de unas 1.7 capturas por episodio en 30 peces.
 - [ ] Verificar evidencia visual y comportamientos representativos en Play Mode o grabaciones.
 
 ## Fase 5 · Entregables
 
 - [ ] Fase 5: artículo, presentación y demostración.
+- [x] Borradores en `Docs/Articulo/`: metodología del entorno, el marlín y los experimentos (P2.6); resultados con cifras reales; esquema de la presentación. Falta integrar la introducción, el estado del arte y la metodología del aprendizaje (Persona 1), y verificar las referencias.
 
 ## Arte y capa visual
 
