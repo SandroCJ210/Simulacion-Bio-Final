@@ -56,9 +56,17 @@ Para probar C en Unity, abrir `Assets/Scenes/Fase2_DepredadorPresa.unity`, selec
 
 La fase 3 demuestra aprendizaje funcional y persistencia. La comparación controlada de rendimiento, estadísticas, CSV y gráficas corresponde a la fase 4.
 
-## Fases 4–5
+## Fase 4 · Experimentación y análisis
 
-- [ ] Fase 4: experimentación reproducible, métricas CSV y análisis.
+- [x] Persona 1: diagnóstico de recompensa individual acumulada y huella SHA-256 de tablas Q y contadores de actualización por ID, incluidos los capturados (`QLearningDiagnostics`). Comprobado que cambia en Train, permanece igual en Evaluate y se conserva al cargar un checkpoint. La suite del motor pasa 84 comprobaciones.
+- [x] Persona 1: script de análisis reproducible `Tools/Analysis/analyze.py` y contrato de exportación en `Tools/Analysis/README.md`. Valida CSV, separación de semillas, emparejamiento A/B/C, integridad temporal, población y congelación de Q cuando se incluyen ambas huellas. Calcula resúmenes, diferencias emparejadas, bootstrap descriptivo y gráficos (Matplotlib requerido).
+- [x] Seis pruebas automatizadas de validación y estadística con registros sintéticos de prueba. Ejecutar `python -B -m unittest discover -s Tools/Analysis -v`.
+- [ ] **Persona 2, P2.4:** implementar el ejecutor rápido de experimentos y registrador de métricas; ejecutar lote mínimo y entregar `timeseries.csv`, `episodes.csv` y `config.json` de la misma ejecución, con el checkpoint de entrenamiento. El repositorio aún no contiene el ejecutor ni los CSV. Incluir `q_digest_before` y `q_digest_after` para verificar la evaluación congelada desde los datos.
+- [ ] Ejecutar el análisis sobre los CSV reales, producir las gráficas, revisar cobertura y limitaciones y documentar resultados A/B/C. Requiere la entrega anterior y Matplotlib (no instalado en el entorno actual). No se generaron datos ni conclusiones experimentales en esta fase.
+- [ ] Verificar evidencia visual y comportamientos representativos en Play Mode o grabaciones.
+
+## Fase 5 · Entregables
+
 - [ ] Fase 5: artículo, presentación y demostración.
 
 ## Modelado aplazado
