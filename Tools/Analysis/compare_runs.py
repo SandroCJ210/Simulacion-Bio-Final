@@ -128,6 +128,7 @@ def main():
                 ax.axhline(reference["mean"], color=color, linestyle="--", linewidth=1, label=f"{scenario} (sin aprendizaje)")
         ax.set(title=label, xlabel="Episodios de entrenamiento de C")
         ax.set_xscale("symlog", linthresh=100)
+        ax.set_xlim(-30, max(x) * 1.6)
     axes.flat[0].legend(fontsize=8)
     fig.suptitle("Evaluación en semillas reservadas según entrenamiento (media ± DE)")
     fig.savefig(args.output / "curva_evaluacion.png", dpi=180)
