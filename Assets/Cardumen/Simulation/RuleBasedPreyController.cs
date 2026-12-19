@@ -20,7 +20,11 @@ namespace Cardumen
 
         public MovementIntent Decide(in LocalObservation observation, Vector3 exploration)
         {
-            return Decide(observation, exploration, config.DefaultManeuver, config.PreySteering.CohesionWeight);
+            MovementIntent intent = Decide(observation, exploration, config.DefaultManeuver, config.PreySteering.CohesionWeight);
+            if (State == PreyState.Evading && config.FixedEvasionBurstFraction != 1f)
+                return new MovementIntent(intent.DesiredDirection,
+                    Mathf.Lerp(config.PreyLocomotion.CruiseSpeed, intent.DesiredSpeed, config.FixedEvasionBurstFraction));
+            return intent;
         }
 
         internal MovementIntent Decide(in LocalObservation observation, Vector3 exploration,

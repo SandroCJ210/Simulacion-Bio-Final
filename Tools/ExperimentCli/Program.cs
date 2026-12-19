@@ -19,6 +19,7 @@ internal static class Program
   --eval-seed-start S    first evaluation seed (default 1)
   --learning VARIANT    original, closing, danger, burst, decay, combined
   --checkpoint FILE     evaluate existing compatible checkpoint with --train 0
+  --fixed-burst F       fixed A/B evasion burst fraction (default 1)
   --scenarios ABC        scenarios to evaluate (default ABC)
   --prey N               sardines (default from SimulationConfig: 30)
   --predators N          marlins (default from SimulationConfig: 1)
@@ -51,6 +52,9 @@ internal static class Program
             config.PreyCount = Int(options, "prey", config.PreyCount);
             config.PredatorCount = Int(options, "predators", config.PredatorCount);
             config.MaxEpisodeSeconds = Float(options, "duration", config.MaxEpisodeSeconds);
+            config.FixedEvasionBurstFraction = Float(options, "fixed-burst", 1f);
+            if (!(config.FixedEvasionBurstFraction >= 0f && config.FixedEvasionBurstFraction <= 1f))
+                throw new ArgumentException("Fixed burst fraction must be in [0,1].");
             string variant = Get(options, "learning", "original");
             int trainingEpisodes = Int(options, "train", 300);
             if (variant == "closing" || variant == "combined") config.Learning.ClosingState = true;

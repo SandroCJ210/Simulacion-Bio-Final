@@ -53,6 +53,7 @@ namespace Cardumen
         public Scenario Scenario = Scenario.Social;
         // Used by the rule-based sardine controller (scenarios A and B).
         public EvasionManeuver DefaultManeuver = EvasionManeuver.Direct;
+        [Range(0f, 1f)] public float FixedEvasionBurstFraction = 1f;
 
         [Min(0.001f)] public float TimeStep = 0.02f;
         // Q action interval; also the period of EnergyChanged events.
