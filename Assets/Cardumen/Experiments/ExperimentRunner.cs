@@ -24,6 +24,7 @@ namespace Cardumen
         public float SampleIntervalSeconds = 1f;
         public float ClusterRadius = 3.5f;
         public bool WriteEvents = true;
+        public string EvaluationCheckpoint;
         // Free-form provenance copied into config.json (commit, hardware, notes...).
         public Dictionary<string, string> Metadata = new Dictionary<string, string>();
     }
@@ -87,6 +88,11 @@ namespace Cardumen
                     if (plan.TrainingEpisodes > 0)
                     {
                         trained = Train();
+                        hasCheckpoint = true;
+                    }
+                    else if (!string.IsNullOrEmpty(plan.EvaluationCheckpoint))
+                    {
+                        File.Copy(plan.EvaluationCheckpoint, CheckpointPath);
                         hasCheckpoint = true;
                     }
                     foreach (Scenario scenario in plan.EvaluationScenarios)
@@ -264,7 +270,9 @@ namespace Cardumen
             var scenarios = new List<string>();
             foreach (Scenario scenario in plan.EvaluationScenarios) scenarios.Add(Quote(Letter(scenario)));
             Field(json, "evaluation_scenarios", "[" + string.Join(", ", scenarios) + "]");
-            Field(json, "evaluation_checkpoint", plan.TrainingEpisodes > 0 ? Quote("checkpoint_q.bin") : "null");
+            Field(json, "evaluation_checkpoint", plan.TrainingEpisodes > 0 || !string.IsNullOrEmpty(plan.EvaluationCheckpoint) ? Quote("checkpoint_q.bin") : "null");
+            if (!string.IsNullOrEmpty(plan.EvaluationCheckpoint))
+                Field(json, "source_checkpoint", Quote(plan.EvaluationCheckpoint));
             Field(json, "sample_interval_s", F(plan.SampleIntervalSeconds));
             Field(json, "cluster_radius", F(plan.ClusterRadius));
             Field(json, "metric_definitions", Quote(

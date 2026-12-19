@@ -16,6 +16,9 @@ internal static class Program
   --train N              scenario C training episodes before evaluation (default 300; 0 = untrained C)
   --train-seed-start S   training episode e uses seed S+e (default 100000)
   --eval-seeds N         held-out evaluation seeds 1..N (default 20)
+  --eval-seed-start S    first evaluation seed (default 1)
+  --learning VARIANT    original, closing, danger, burst, decay, combined
+  --checkpoint FILE     evaluate existing compatible checkpoint with --train 0
   --scenarios ABC        scenarios to evaluate (default ABC)
   --prey N               sardines (default from SimulationConfig: 30)
   --predators N          marlins (default from SimulationConfig: 1)
@@ -48,15 +51,27 @@ internal static class Program
             config.PreyCount = Int(options, "prey", config.PreyCount);
             config.PredatorCount = Int(options, "predators", config.PredatorCount);
             config.MaxEpisodeSeconds = Float(options, "duration", config.MaxEpisodeSeconds);
+            string variant = Get(options, "learning", "original");
+            int trainingEpisodes = Int(options, "train", 300);
+            if (variant == "closing" || variant == "combined") config.Learning.ClosingState = true;
+            if (variant == "danger" || variant == "combined") config.Learning.DangerWeight = 1f;
+            if (variant == "burst" || variant == "combined") config.Learning.VariableBurst = true;
+            if (variant == "decay" || variant == "combined") config.Learning.DecayEpisodes = Int(options, "decay-episodes", Math.Max(1, trainingEpisodes - 1));
+            if (!new[] { "original", "closing", "danger", "burst", "decay", "combined" }.Contains(variant))
+                throw new ArgumentException("Unknown learning variant.");
+            string checkpoint = Get(options, "checkpoint", null);
+            if (checkpoint != null && trainingEpisodes != 0)
+                throw new ArgumentException("--checkpoint requires --train 0.");
 
             var plan = new ExperimentPlan
             {
                 RunId = runId,
                 OutputFolder = Path.GetFullPath(Get(options, "out", Path.Combine(root ?? ".", "Results", runId))),
                 BaseConfig = config,
-                TrainingEpisodes = Int(options, "train", 300),
+                TrainingEpisodes = trainingEpisodes,
                 TrainingSeedStart = Int(options, "train-seed-start", 100000),
-                EvaluationSeeds = Enumerable.Range(1, Int(options, "eval-seeds", 20)).ToArray(),
+                EvaluationSeeds = Enumerable.Range(Int(options, "eval-seed-start", 1), Int(options, "eval-seeds", 20)).ToArray(),
+                EvaluationCheckpoint = checkpoint == null ? null : Path.GetFullPath(checkpoint),
                 EvaluationScenarios = Get(options, "scenarios", "ABC").ToUpperInvariant().Select(ParseScenario).ToArray(),
                 ClusterRadius = Float(options, "cluster-radius", 3.5f),
                 SampleIntervalSeconds = Float(options, "sample-interval", 1f),
