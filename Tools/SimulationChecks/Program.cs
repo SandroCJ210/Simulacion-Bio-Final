@@ -400,6 +400,22 @@ internal static class Program
         config.Scenario = Scenario.Adaptive;
         var observed = new LocalObservation(0, AgentType.Sardine, Vector3.zero, Vector3.zero, Vector3.forward,
             1f, 0f, true, Array.Empty<PerceivedAgent>(), null);
+        var approaching = new PerceivedAgent(2, AgentType.Marlin, Vector3.forward * 4f, Vector3.back, Vector3.back);
+        var retreating = new PerceivedAgent(2, AgentType.Marlin, Vector3.forward * 4f, Vector3.forward, Vector3.forward);
+        var approachObs = new LocalObservation(0, AgentType.Sardine, Vector3.zero, Vector3.zero, Vector3.forward,
+            1f, 0f, true, Array.Empty<PerceivedAgent>(), approaching);
+        var retreatObs = new LocalObservation(0, AgentType.Sardine, Vector3.zero, Vector3.zero, Vector3.forward,
+            1f, 0f, true, Array.Empty<PerceivedAgent>(), retreating);
+        config.Learning.ClosingState = true;
+        Check("closing state distinguishes relative motion", QState.Encode(approachObs, approaching.Position, config) ==
+            QState.Encode(retreatObs, retreating.Position, config) + 72);
+        config.Learning.ClosingState = false;
+        config.FixedEvasionBurstFraction = 0.5f;
+        var fixedModerate = new RuleBasedPreyController(config);
+        MovementIntent moderate = fixedModerate.Decide(approachObs, Vector3.forward);
+        Check("fixed moderate control shares the same speed bounds", fixedModerate.State == PreyState.Evading &&
+            Math.Abs(moderate.DesiredSpeed - (config.PreyLocomotion.CruiseSpeed + config.PreyLocomotion.BurstSpeed) * 0.5f) < 1e-5f);
+        config.FixedEvasionBurstFraction = 1f;
         var directions = new[] { Vector3.forward, Vector3.back, Vector3.right, Vector3.left, Vector3.up, Vector3.down };
         var sectors = new HashSet<int>();
         foreach (Vector3 direction in directions)

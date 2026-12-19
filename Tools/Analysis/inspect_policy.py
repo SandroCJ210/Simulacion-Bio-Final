@@ -69,7 +69,7 @@ def main():
 
     visited_pairs = total_pairs = 0
     threat_states_visited = []
-    greedy_maneuver, greedy_cohesion, greedy_free = Counter(), Counter(), Counter()
+    greedy_maneuver, greedy_cohesion, greedy_free, greedy_burst = Counter(), Counter(), Counter(), Counter()
     by_sector = {sector: Counter() for sector in SECTORS}
     for _, _, values in tables:
         visited_threat = 0
@@ -89,7 +89,8 @@ def main():
                 visited_threat += 1
                 for action in best:
                     greedy_maneuver[MANEUVER[action % 3]] += weight
-                    greedy_cohesion[COHESION[action // 3]] += weight
+                    greedy_cohesion[COHESION[(action % 9) // 3]] += weight
+                    greedy_burst["moderada" if action >= 9 else "máxima"] += weight
                     by_sector[SECTORS[(threat - 1) % 6]][MANEUVER[action % 3]] += weight
             else:
                 for action in best:
@@ -98,7 +99,7 @@ def main():
 
     print(f"Valid state-action pairs with nonzero Q (approximate coverage): {visited_pairs}/{total_pairs} "
           f"({100 * visited_pairs / total_pairs:.1f} %)")
-    print(f"Threat states with nonzero Q per fish (of 72): mean {sum(threat_states_visited) / len(tables):.1f}, "
+    print(f"Threat states with nonzero Q per fish (of {states - 6}): mean {sum(threat_states_visited) / len(tables):.1f}, "
           f"min {min(threat_states_visited)}, max {max(threat_states_visited)}")
 
     def share(counter):
@@ -109,6 +110,8 @@ def main():
     print("Greedy cohesion without threat:", share(greedy_free))
     print("Greedy maneuver under threat:", share(greedy_maneuver))
     print("Greedy cohesion under threat:", share(greedy_cohesion))
+    if actions > 9:
+        print("Greedy burst under threat:", share(greedy_burst))
     for sector, counter in by_sector.items():
         print(f"  threat {sector:9s}: {share(counter)}")
 
