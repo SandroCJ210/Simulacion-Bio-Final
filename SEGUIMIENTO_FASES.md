@@ -77,14 +77,16 @@ La fase 3 demuestra aprendizaje funcional y persistencia. La comparación contro
 - [x] 18 lotes adicionales con 1400 episodios de entrenamiento y 480 de evaluación, incluyendo selección de variantes, confirmación reservada, prueba con tres marlines y controles de ráfaga moderada fija y acciones nuevas sin entrenar.
 - [x] Ráfaga adaptable seleccionada como mejora experimental: tras 100 episodios, con un marlín, 96.83 % de supervivencia y 28.34 u de energía frente a 95.00 % y 44.70 u en B. La mejora energética persiste con 300 episodios y tres marlines, aunque la política fija moderada alcanza mayor supervivencia bajo presión. Las demás modificaciones no se adoptan por defecto.
 - [x] Resultados reproducibles y checkpoints en `Results/learning_revision`, con 102 comprobaciones del motor y siete pruebas de análisis. Metodología, limitaciones y decisiones en `Docs/Articulo/05_revision_aprendizaje.md`.
-- [ ] Incorporar los resultados de la revisión al artículo, presentación y demostración en la fase 5. Utilizar `VariableBurst` con un checkpoint compatible si se desea mostrar el escenario C revisado.
+- [ ] Incorporar los resultados de la revisión al artículo y la presentación en la fase 5.
+- [x] Integrar en la demostración el checkpoint de ráfaga adaptable con `VariableBurst` y evaluación congelada.
 
 ## Fase 5 · Entregables
 
 - [ ] Fase 5: artículo, presentación y demostración.
 - [x] Borradores en `Docs/Articulo/`: metodología del entorno, el marlín y los experimentos (P2.6); resultados con cifras reales; esquema de la presentación. Falta integrar la introducción, el estado del arte y la metodología del aprendizaje (Persona 1), y verificar las referencias.
 - [ ] Preparar el artículo final y las diapositivas, incorporando la figura de dispersión y reagrupación, la comparación A/B/C y la curva de aprendizaje.
-- [ ] Ensayar la escena oceánica interactiva en Play Mode (cámara, pausa, selección, natación/ataque/mordida y escenarios A/B/C con checkpoint compatible), y grabar evidencia de demostración.
+- [x] Configuración de las tres escenas finales A/B/C (`Demo_Final_*.unity`), 30 sardinas, un marlín, semilla 500001 y 60 s. La escena C contiene el checkpoint compatible como TextAsset. Unity importó las escenas y recompiló; 103 comprobaciones del motor pasaron y el episodio de referencia reproducido en headless conservó exactamente la huella Q.
+- [ ] Ensayar la escena oceánica interactiva en Play Mode (cámara, pausa, selección, natación/ataque/mordida y escenarios A/B/C) y grabar evidencia de demostración. El intento de activar la ventana de Unity agotó el tiempo de espera.
 
 ## Arte y capa visual
 

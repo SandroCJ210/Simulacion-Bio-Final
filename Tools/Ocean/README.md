@@ -26,6 +26,22 @@ Unity.exe -batchmode -projectPath . -executeMethod Cardumen.EditorTools.OceanDem
 
 La escena no se añade a Build Settings ni modifica los assets de URP del proyecto.
 
+## Demostración final
+
+Abrir directamente una de las escenas preparadas en `Assets/Scenes` y pulsar Play, con el editor en modo Game. Las tres comparten 30 sardinas, un marlín, semilla 500001, 60 s de horizonte y el mismo entorno artístico. Terminan después de un episodio. Stop y Play reinician el mismo escenario desde la semilla original.
+
+| Escena | Comportamiento |
+|---|---|
+| `Demo_Final_A_Independientes.unity` | Separación básica y evasión fija |
+| `Demo_Final_B_Cardumen.unity` | Reglas sociales y evasión fija |
+| `Demo_Final_C_Aprendizaje.unity` | Reglas locales y Q-Learning de ráfaga adaptable, evaluación congelada |
+
+La escena C referencia `Assets/Cardumen/Demo/Burst100.bytes`, copia binaria exacta del checkpoint `Results/learning_revision/screen_burst/checkpoint_q.bin`, con 78 estados × 18 acciones e hiperparámetros originales. El asset se lee directamente en modo Evaluate. No requiere copiar archivos a `persistentDataPath` ni entrenar de nuevo. El HUD muestra la recompensa y un contador de actualizaciones Q que debe permanecer constante durante el episodio.
+
+Para la demostración, comenzar por C o comparar las tres escenas antes de pulsar Play. Utilizar O para orbitar y F para enfocar; Espacio pausa la simulación y permite continuar explorando con la cámara libre. La escena oceánica original de 150 sardinas y dos marlines sigue disponible para mostrar la escala visual del cardumen. Los resultados publicados proceden de las corridas headless y la trayectoria de Play Mode puede variar por diferencias entre runtimes.
+
+Las escenas fueron importadas por Unity, los scripts recompilaron correctamente y la configuración y la carga del checkpoint se verificaron en el motor headless, incluida la evaluación congelada. El ensayo interactivo de cámara, selección y animaciones queda pendiente.
+
 ## Controles
 
 | Entrada | Acción |
