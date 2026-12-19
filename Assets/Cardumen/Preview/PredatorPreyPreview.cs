@@ -14,6 +14,7 @@ namespace Cardumen.Preview
         [SerializeField] private bool orbitCamera = true;
         [SerializeField] private RunMode runMode = RunMode.Train;
         [SerializeField] private string checkpointFileName = "";
+        [SerializeField] private TextAsset evaluationCheckpoint;
         // Off when a separate visual layer (models, animation) mirrors the world instead.
         [SerializeField] private bool drawPrimitiveAgents = true;
         [SerializeField] private bool showHud = true;
@@ -63,7 +64,11 @@ namespace Cardumen.Preview
                 {
                     string path = string.IsNullOrWhiteSpace(checkpointFileName) ? null :
                         Path.Combine(Application.persistentDataPath, checkpointFileName);
-                    if (path != null && File.Exists(path))
+                    if (runMode == RunMode.Evaluate && evaluationCheckpoint != null)
+                    {
+                        QLearningCheckpoint.Load(world, evaluationCheckpoint.bytes);
+                    }
+                    else if (path != null && File.Exists(path))
                     {
                         var saved = QLearningCheckpoint.Load(world, path);
                         if (runMode == RunMode.Train)

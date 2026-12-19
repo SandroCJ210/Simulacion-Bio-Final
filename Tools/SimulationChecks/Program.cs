@@ -469,6 +469,9 @@ internal static class Program
                 second.Table.CopyValues().SequenceEqual(((QLearningPreyController)restored.GetPrey(1)).Table.CopyValues()) &&
                 restoredFirst.Updates == first.Updates);
             Check("checkpoint restores the exact fingerprint", QLearningDiagnostics.Fingerprint(restored) == QLearningDiagnostics.Fingerprint(world));
+            var bundled = new SimulationWorld(config);
+            QLearningCheckpoint.Load(bundled, File.ReadAllBytes(path));
+            Check("bundled checkpoint bytes restore the same frozen policy", QLearningDiagnostics.Fingerprint(bundled) == QLearningDiagnostics.Fingerprint(world));
             config.Learning.EnergyThreshold = 0.4f;
             bool rejected = false;
             try { QLearningCheckpoint.Load(restored, path); }

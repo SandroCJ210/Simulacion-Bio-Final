@@ -54,13 +54,24 @@ namespace Cardumen
 
         public static (int Episode, int Seed) Load(SimulationWorld world, string path)
         {
+            using (var stream = File.OpenRead(path))
+                return Load(world, stream);
+        }
+
+        public static (int Episode, int Seed) Load(SimulationWorld world, byte[] data)
+        {
+            using (var stream = new MemoryStream(data, false))
+                return Load(world, stream);
+        }
+
+        private static (int Episode, int Seed) Load(SimulationWorld world, Stream stream)
+        {
             QLearningPreyController[] controllers = GetControllers(world);
             int size = world.Config.Learning.States * world.Config.Learning.Actions;
             var values = new float[controllers.Length][];
             var updates = new long[controllers.Length];
             int episode;
             int seed;
-            using (var stream = File.OpenRead(path))
             using (var reader = new BinaryReader(stream))
             {
                 if (reader.ReadString() != Magic || reader.ReadInt32() != Schema ||
