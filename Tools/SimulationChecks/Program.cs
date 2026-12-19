@@ -385,6 +385,13 @@ internal static class Program
             masked &= table.Select(0, 1f, rng) % 3 == 0;
         Check("exploration respects the no-threat action mask", masked);
         Check("greedy action chooses highest valid Q", table.Select(0, 0f, rng) == 3);
+        var extended = new QTable(150, 18);
+        extended.Update(100, 17, 2f, null, 1f, 0f);
+        Check("extended Q selects reduced burst actions while threatened", extended.Select(100, 0f, rng) == 17);
+        Check("extended Q masks redundant burst when no threat", Enumerable.Range(0, 100).All(_ => extended.Select(0, 1f, rng) < 9));
+        var schedule = new QLearningSettings { DecayEpisodes = 100 };
+        Check("schedule declines to configured floor", schedule.Scheduled(0.2f, 0.02f, 0) == 0.2f &&
+            Math.Abs(schedule.Scheduled(0.2f, 0.02f, 100) - 0.02f) < 1e-6f);
         table.Update(0, 1, 100f, null, 1f, 0f);
         table.Update(6, 2, 0f, 0, 1f, 1f);
         Check("bootstrap ignores invalid actions even with higher values", table.Get(6, 2) == 1f);

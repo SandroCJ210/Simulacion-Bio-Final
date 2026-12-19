@@ -29,8 +29,8 @@ namespace Cardumen
             using (var writer = new BinaryWriter(stream))
             using (var hash = SHA256.Create())
             {
-                writer.Write(QState.StateCount);
-                writer.Write(QState.ActionCount);
+                writer.Write(world.Config.Learning.States);
+                writer.Write(world.Config.Learning.Actions);
                 writer.Write(world.PreyCount);
                 for (int i = 0; i < world.PreyCount; i++)
                 {

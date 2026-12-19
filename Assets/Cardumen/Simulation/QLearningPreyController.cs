@@ -15,14 +15,17 @@ namespace Cardumen
         private int action;
         private float startedAt;
         private float reward;
+        private float alpha;
+        private float epsilon;
 
         public QLearningPreyController(SimulationConfig config)
         {
             this.config = config;
             steering = new RuleBasedPreyController(config);
+            Table = new QTable(config.Learning.States, config.Learning.Actions);
         }
 
-        public QTable Table { get; } = new QTable();
+        public QTable Table { get; }
         public PreyState State => steering.State;
         public int CurrentAction => action;
         public long Updates { get; private set; }
@@ -31,6 +34,9 @@ namespace Cardumen
         internal void BeginEpisode(EpisodeStartedEvent episode, int agentId)
         {
             mode = episode.Mode;
+            alpha = config.Learning.Scheduled(config.Learning.Alpha, config.Learning.FinalAlpha, episode.Episode);
+            epsilon = mode == RunMode.Train
+                ? config.Learning.Scheduled(config.Learning.Epsilon, config.Learning.FinalEpsilon, episode.Episode) : 0f;
             random = new Random(unchecked(episode.Seed * 486187739 + agentId * 16777619 + 83492791));
         }
 
@@ -43,16 +49,27 @@ namespace Cardumen
                 int next = QState.Encode(observation, threat, config);
                 CloseTransition(observation.SimulationTime, next);
                 state = next;
-                action = Table.Select(state, mode == RunMode.Train ? config.Learning.Epsilon : 0f, random);
+                action = Table.Select(state, epsilon, random);
                 startedAt = observation.SimulationTime;
                 pending = true;
             }
 
             // Keep the selected cohesion and evasion mode until the next decision.
-            float multiplier = action / 3 == 0 ? config.Learning.LowCohesionMultiplier :
-                action / 3 == 1 ? 1f : config.Learning.HighCohesionMultiplier;
-            return steering.Decide(observation, exploration, (EvasionManeuver)(action % 3),
+            if (pending && config.Learning.DangerWeight > 0f && observation.NearestThreat.HasValue)
+            {
+                float proximity = 1f - Mathf.Clamp01(Vector3.Distance(observation.Position,
+                    observation.NearestThreat.Value.Position) / Mathf.Max(0.001f, config.PreyThreatRadius));
+                reward -= config.Learning.DangerWeight * proximity * proximity * config.TimeStep;
+            }
+            int strategy = action % 9;
+            float multiplier = strategy / 3 == 0 ? config.Learning.LowCohesionMultiplier :
+                strategy / 3 == 1 ? 1f : config.Learning.HighCohesionMultiplier;
+            MovementIntent intent = steering.Decide(observation, exploration, (EvasionManeuver)(strategy % 3),
                 config.PreySteering.CohesionWeight * multiplier);
+            if (action >= 9 && State == PreyState.Evading)
+                return new MovementIntent(intent.DesiredDirection,
+                    Mathf.Lerp(config.PreyLocomotion.CruiseSpeed, intent.DesiredSpeed, 0.5f));
+            return intent;
         }
 
         internal void EnergyChanged(float delta)
@@ -85,7 +102,7 @@ namespace Cardumen
             EpisodeReward += reward;
             if (mode == RunMode.Train)
             {
-                Table.Update(state, action, reward, nextState, config.Learning.Alpha, config.Learning.Gamma);
+                Table.Update(state, action, reward, nextState, alpha, config.Learning.Gamma);
                 Updates++;
             }
             reward = 0f;

@@ -20,6 +20,17 @@ namespace Cardumen
         [Min(0f)] public float CapturePenalty = 10f;
         [Min(0f)] public float EnergyWeight = 1f;
         [Min(0f)] public float ContactPenalty = 0.15f;
+        public bool ClosingState;
+        [Min(0f)] public float DangerWeight;
+        public bool VariableBurst;
+        [Min(0)] public int DecayEpisodes;
+        [Range(0f, 1f)] public float FinalAlpha = 0.05f;
+        [Range(0f, 1f)] public float FinalEpsilon = 0.02f;
+
+        public int States => ClosingState ? 150 : QState.StateCount;
+        public int Actions => VariableBurst ? 18 : QState.ActionCount;
+        public float Scheduled(float initial, float final, int episode) =>
+            DecayEpisodes > 0 ? Mathf.Lerp(initial, final, Mathf.Clamp01(episode / (float)DecayEpisodes)) : initial;
     }
 
     public static class QState
@@ -47,6 +58,9 @@ namespace Cardumen
                 Vector3 offset = threat.Value - observation.Position;
                 bool near = offset.magnitude <= config.PreyThreatRadius * settings.NearThreatFraction;
                 threatCode = 1 + (near ? 6 : 0) + Sector(offset, observation.Forward);
+                if (settings.ClosingState && observation.NearestThreat.HasValue &&
+                    Vector3.Dot(observation.Velocity - observation.NearestThreat.Value.Velocity, offset) > 0f)
+                    threatCode += 12;
             }
             return (threatCode * 3 + density) * 2 + energy;
         }
@@ -74,8 +88,16 @@ namespace Cardumen
 
     public sealed class QTable
     {
-        private readonly float[] values = new float[QState.StateCount * QState.ActionCount];
-        public float Get(int state, int action) => values[state * QState.ActionCount + action];
+        private readonly float[] values;
+        public int States { get; }
+        public int Actions { get; }
+        public QTable(int states = QState.StateCount, int actions = QState.ActionCount)
+        {
+            States = states;
+            Actions = actions;
+            values = new float[states * actions];
+        }
+        public float Get(int state, int action) => values[state * Actions + action];
         public float[] CopyValues() => (float[])values.Clone();
         internal void Restore(float[] source) => Array.Copy(source, values, values.Length);
         internal void Clear() => Array.Clear(values, 0, values.Length);
@@ -83,11 +105,12 @@ namespace Cardumen
         public int Select(int state, float epsilon, Random random)
         {
             int step = QState.HasThreat(state) ? 1 : 3;
+            int limit = QState.HasThreat(state) ? Actions : QState.ActionCount;
             if (epsilon > 0f && random.NextDouble() < epsilon)
-                return random.Next(QState.ActionCount / step) * step;
+                return random.Next(limit / step) * step;
             int best = 0;
             int ties = 1;
-            for (int action = step; action < QState.ActionCount; action += step)
+            for (int action = step; action < limit; action += step)
             {
                 if (Get(state, action) > Get(state, best))
                 {
@@ -108,10 +131,11 @@ namespace Cardumen
                 int next = nextState.Value;
                 future = Get(next, 0);
                 int step = QState.HasThreat(next) ? 1 : 3;
-                for (int a = step; a < QState.ActionCount; a += step)
+                int limit = QState.HasThreat(next) ? Actions : QState.ActionCount;
+                for (int a = step; a < limit; a += step)
                     future = Mathf.Max(future, Get(next, a));
             }
-            int index = state * QState.ActionCount + action;
+            int index = state * Actions + action;
             values[index] += alpha * (reward + gamma * future - values[index]);
         }
     }

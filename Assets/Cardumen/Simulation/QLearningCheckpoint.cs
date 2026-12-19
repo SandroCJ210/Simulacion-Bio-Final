@@ -26,8 +26,8 @@ namespace Cardumen
                 {
                     writer.Write(Magic);
                     writer.Write(Schema);
-                    writer.Write(QState.StateCount);
-                    writer.Write(QState.ActionCount);
+                    writer.Write(world.Config.Learning.States);
+                    writer.Write(world.Config.Learning.Actions);
                     writer.Write(controllers.Length);
                     writer.Write(Signature(world.Config));
                     writer.Write(world.Episode);
@@ -55,7 +55,7 @@ namespace Cardumen
         public static (int Episode, int Seed) Load(SimulationWorld world, string path)
         {
             QLearningPreyController[] controllers = GetControllers(world);
-            int size = QState.StateCount * QState.ActionCount;
+            int size = world.Config.Learning.States * world.Config.Learning.Actions;
             var values = new float[controllers.Length][];
             var updates = new long[controllers.Length];
             int episode;
@@ -64,7 +64,7 @@ namespace Cardumen
             using (var reader = new BinaryReader(stream))
             {
                 if (reader.ReadString() != Magic || reader.ReadInt32() != Schema ||
-                    reader.ReadInt32() != QState.StateCount || reader.ReadInt32() != QState.ActionCount ||
+                    reader.ReadInt32() != world.Config.Learning.States || reader.ReadInt32() != world.Config.Learning.Actions ||
                     reader.ReadInt32() != controllers.Length || reader.ReadString() != Signature(world.Config))
                     throw new InvalidDataException("Incompatible Q-Learning checkpoint.");
 
@@ -138,6 +138,12 @@ namespace Cardumen
                 signature.Append(value.ToString("R", CultureInfo.InvariantCulture)).Append('|');
             AppendLocomotion(signature, config.PreyLocomotion);
             AppendLocomotion(signature, config.PredatorLocomotion);
+            if (q.ClosingState || q.DangerWeight != 0f || q.VariableBurst || q.DecayEpisodes > 0)
+            {
+                foreach (float value in new[] { q.ClosingState ? 1f : 0f, q.DangerWeight,
+                    q.VariableBurst ? 1f : 0f, q.DecayEpisodes, q.FinalAlpha, q.FinalEpsilon })
+                    signature.Append(value.ToString("R", CultureInfo.InvariantCulture)).Append('|');
+            }
             return signature.ToString();
         }
 
