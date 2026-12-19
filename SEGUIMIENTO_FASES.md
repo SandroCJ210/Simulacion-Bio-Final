@@ -71,6 +71,14 @@ La fase 3 demuestra aprendizaje funcional y persistencia. La comparación contro
 
 **Fase 4 cerrada.** Los resultados sustentan la formación emergente de cardúmenes y el efecto de la presión de depredación en la agrupación; el Q-Learning tiene resultados parciales en eficiencia, sin evidencia de una mejora estable de supervivencia. La discusión y las amenazas a la validez se encuentran en `Docs/Articulo/03_resultados.md`.
 
+## Revisión posterior del aprendizaje
+
+- [x] Estado de aproximación, señal de peligro, elección de intensidad de ráfaga y decaimiento de α/ε implementados como opciones independientes y compatibles con las políticas históricas.
+- [x] 18 lotes adicionales con 1400 episodios de entrenamiento y 480 de evaluación, incluyendo selección de variantes, confirmación reservada, prueba con tres marlines y controles de ráfaga moderada fija y acciones nuevas sin entrenar.
+- [x] Ráfaga adaptable seleccionada como mejora experimental: tras 100 episodios, con un marlín, 96.83 % de supervivencia y 28.34 u de energía frente a 95.00 % y 44.70 u en B. La mejora energética persiste con 300 episodios y tres marlines, aunque la política fija moderada alcanza mayor supervivencia bajo presión. Las demás modificaciones no se adoptan por defecto.
+- [x] Resultados reproducibles y checkpoints en `Results/learning_revision`, con 102 comprobaciones del motor y siete pruebas de análisis. Metodología, limitaciones y decisiones en `Docs/Articulo/05_revision_aprendizaje.md`.
+- [ ] Incorporar los resultados de la revisión al artículo, presentación y demostración en la fase 5. Utilizar `VariableBurst` con un checkpoint compatible si se desea mostrar el escenario C revisado.
+
 ## Fase 5 · Entregables
 
 - [ ] Fase 5: artículo, presentación y demostración.

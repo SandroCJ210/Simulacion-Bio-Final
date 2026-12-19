@@ -1,5 +1,7 @@
 # Borrador: resultados
 
+La revisión posterior del aprendizaje, con variantes independientes, controles adicionales y nuevas semillas reservadas, se documenta en [05_revision_aprendizaje.md](05_revision_aprendizaje.md). Los resultados históricos de esta sección se conservan para la comparación.
+
 Todas las cifras proceden de los lotes de `Results/`, generados con el commit indicado en cada `config.json`. Se usaron 30 sardinas, episodios de 60 s y las semillas de evaluación 1–20 en todas las condiciones. Se informa media ± DE sobre las 20 semillas. Las diferencias son emparejadas por semilla, con un intervalo bootstrap del 95 % (descriptivo, 2000 remuestreos). Para reproducir cada tabla, ver el final del documento.
 
 ## R1. Emergencia de cardúmenes sin depredador (`control_sin_depredador`)
