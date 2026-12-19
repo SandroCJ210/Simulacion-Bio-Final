@@ -38,7 +38,7 @@ Lote `presion_3m_t500`, con 3 marlines:
 | Éxito de los ataques | 0.55 | 0.60 | |
 | Energía consumida | 61.0 ± 5.9 | 68.2 ± 8.6 | +7.2 [+2.7, +11.6] |
 
-**En este modelo, agruparse no protege; perjudica.** Con 1 y con 3 marlines, B pierde más sardinas que A y gasta más energía. El marlín ataca más veces y con más éxito a un cardumen compacto. Una explicación plausible es la siguiente:
+En las condiciones experimentales probadas, agruparse se asocia con menor supervivencia. Con 1 y con 3 marlines, B pierde más sardinas que A y gasta más energía. El marlín ataca más veces y con más éxito a un cardumen compacto. Una explicación plausible es la siguiente:
 
 - Las sardinas dispersas de A son más difíciles de *encontrar* dentro del cono de visión de 14 u.
 - En B, una vez encontrado el cardumen, siempre hay una presa cerca.
@@ -52,13 +52,17 @@ La depredación también reduce la cohesión global. A los 60 s, el cardumen má
 
 `Tools/Analysis/event_response.py` promedia las métricas desde 5 s antes hasta 20 s después del inicio de cada ataque (`analysis_eventos/respuesta_ataques.png`). Con 1 marlín (42 ataques en B), la energía media cae antes del ataque, por la evasión a ráfaga durante la persecución, y se recupera en 5–8 s. La agregación se interrumpe durante unos 3 s: el grupo mayor pasa de 14.8 peces a −1 s a 14.5 a +2 s, y la polarización baja de 0.58 a 0.56. Después la agregación se reanuda, con un grupo mayor de 18 peces a +10 s y 21 a +20 s. Con 3 marlines (158 ataques en B), el patrón es similar y menos marcado.
 
-**Limitación:** el muestreo de 1 s, la superposición de ataques sucesivos y la tendencia general de agregación del episodio impiden aislar episodios claros de fragmentación y reagrupación. La reducción de cohesión con depredador sí es clara en los promedios. Los eventos locales de dispersión deben confirmarse con muestreo más fino o con observación visual en Play Mode.
+El muestreo de 1 s, la superposición de ataques sucesivos y la tendencia general de agregación impiden atribuir causalmente la dinámica de fragmentación y reagrupación a un ataque. Un criterio exploratorio sobre los CSV (ventana completa, sin otro ataque entre −1 y +10 s, pérdida de al menos tres peces del grupo mayor entre 0 y +3 s y recuperación del tamaño inicial antes de +10 s) identificó 3 de 39 ventanas elegibles en B con un marlín y 2 de 24 con tres marlines. Como ejemplo, en B, semilla 12 (un marlín), un ataque comenzó a 42.78 s. El grupo máximo disminuyó de 16 a 12 peces entre 41 y 43 s, y después aumentó a 27 a los 46 s. Había 29 sardinas vivas en las tres muestras. La polarización correspondiente fue 0.691, 0.166 y 0.565. El criterio y el ejemplo fueron seleccionados tras examinar los datos. Su frecuencia depende de los umbrales y no permite establecer causalidad.
+
+![Reproducción del ataque de la semilla 12](../../Results/principal_1m_t500/analysis_eventos/replay_seed12/replay.png)
+
+**Figura.** Proyecciones XZ (arriba) y XY (abajo) de las posiciones y rumbos reproducidos con el ejecutor .NET 6 del experimento. Las sardinas del grupo más grande de cada instante se resaltan en turquesa y el marlín en naranja. El color identifica el grupo mayor de ese instante y su membresía puede cambiar. Las tres muestras coinciden con los conteos del CSV original. Se recalculó el tamaño del grupo a partir de distancias 3D de 3.5 u. Una reproducción directa en el runtime del editor Unity dio un resultado diferente, por lo que se usó la reproducción headless para mantener la correspondencia experimental.
 
 ## R4. Aprendizaje (C)
 
 ### Entrenamiento
 
-Con ε = 0.2 constante, ni la recompensa por sardina ni la supervivencia durante el entrenamiento muestran una tendencia (`analysis/entrenamiento.png`). En el lote de 1500 episodios, la supervivencia media por bloque de 100 episodios oscila entre 0.934 y 0.944, sin pendiente. Las tablas se exploran de forma creciente: se actualizó el 33.5 % de los pares estado-acción válidos tras 100 episodios, el 55.5 % tras 500 y el 72.5 % tras 1500 (`inspect_policy.py`). Con 500 episodios, cada pez visitó en promedio 69 de los 72 estados con amenaza.
+Con ε = 0.2 constante, ni la recompensa por sardina ni la supervivencia durante el entrenamiento muestran una tendencia clara (`analysis/entrenamiento.png`). En el lote de 1500 episodios, la supervivencia media por bloque de 100 episodios oscila entre 0.934 y 0.944. La proporción de pares estado-acción válidos con un valor Q distinto de cero fue 33.5 % tras 100 episodios, 55.5 % tras 500 y 72.5 % tras 1500 (`inspect_policy.py`). Es una aproximación a la cobertura, porque un valor actualizado también puede acabar en cero. Con 500 episodios, cada pez tiene en promedio 69 de los 72 estados con amenaza con algún valor Q distinto de cero.
 
 ### Evaluación congelada en semillas reservadas
 
@@ -79,17 +83,18 @@ Diferencias emparejadas frente a C sin entrenar (`compare_runs.py`, `paired_vs_f
 | C(500) − C(0) | **−8.1 [−15.0, −1.6]** | **−7.8 [−13.6, −2.6]** | −0.30 [−0.80, +0.10] | +0.010 [−0.003, +0.025] |
 | C(1500) − C(0) | −2.5 [−10.2, +5.2] | −2.3 [−8.7, +4.0] | −0.35 [−0.95, +0.20] | +0.012 [−0.007, +0.030] |
 
-Comparación principal (C(500) − B, `principal_1m_t500`): la supervivencia es igual (0.000 [−0.020, +0.018]) y las capturas también (0.0 [−0.6, +0.6]). La energía consumida es menor en C (−7.2 [−12.2, −1.4]) y la distancia al vecino más próximo, algo mayor (+0.30 [+0.14, +0.47]). Con 1500 episodios, C − B da supervivencia +0.002 [−0.022, +0.025] y energía −1.5 [−9.0, +6.7]. Con 3 marlines y 500 episodios, C − B da supervivencia 0.000 [−0.057, +0.060] y energía +0.2 [−4.4, +4.7].
+Comparación principal (C(500) − B, `principal_1m_t500`): las diferencias de las medias de supervivencia (0.000 [−0.020, +0.018]) y de capturas (0.0 [−0.6, +0.6]) son cercanas a cero, con incertidumbre en ambos sentidos. La energía consumida es menor en C (−7.2 [−12.2, −1.4]) y la distancia al vecino más próximo, algo mayor (+0.30 [+0.14, +0.47]). Con 1500 episodios, C − B da supervivencia +0.002 [−0.022, +0.025] y energía −1.5 [−9.0, +6.7]. Con 3 marlines y 500 episodios, C − B da supervivencia 0.000 [−0.057, +0.060] y energía +0.2 [−4.4, +4.7].
 
 **Interpretación:**
 
 - El efecto del aprendizaje es débil e **inestable**. Con 500 episodios, las sardinas entrenadas consumen menos energía y chocan menos que una política de acciones aleatorias en las mismas semillas; esos son los dos términos densos de la recompensa. Con 1500 episodios la mejora se reduce y deja de distinguirse del azar. La curva no es monótona. Las causas posibles son la tasa de aprendizaje constante (α = 0.2), la exploración constante (ε = 0.2) y la no estacionariedad de 30 aprendices simultáneos. Por eso, el resultado de 500 episodios no debe presentarse como una mejora consolidada.
 - No mejoran de forma detectable la supervivencia frente a la línea base social fija (B). La señal de captura es escasa: unas 1.7 capturas por episodio entre 30 peces, es decir, cerca del 6 % de los peces recibe la penalización terminal en cada episodio.
-- La política greedy aprendida es casi uniforme. Bajo amenaza, la evasión directa es la más elegida (38 %), frente a la vertical (34 %) y la lateral (28 %), con una ligera preferencia por cohesión baja (35 %). Esto indica que el valor de las maniobras apenas se distingue con este número de episodios.
-- La hipótesis 3 (que el Q-Learning mejore la supervivencia) **no se confirma** con estos datos. La mejora en eficiencia energética solo aparece en un punto de la curva (500 episodios) y no se mantiene con más entrenamiento.
+- La inspección de la política greedy de C(500), dando el mismo peso a cada estado con valores Q distintos de cero y repartiendo uniformemente los empates, encuentra proporciones cercanas entre la evasión directa (36 %), vertical (35 %) y lateral (28 %). La cohesión baja, media y alta representa aproximadamente 32 %, 33 % y 34 %, respectivamente. Estas proporciones describen las preferencias de la tabla y pueden diferir de las frecuencias de acción durante la evaluación.
+- La hipótesis 3 recibe respaldo parcial en eficiencia energética tras 500 episodios con un marlín, pero la evidencia de mejora de supervivencia y de eficiencia estable entre condiciones es insuficiente. Las mismas semillas de evaluación se reutilizaron para explorar distintas duraciones de entrenamiento. Seleccionar el mejor checkpoint o ajustar la recompensa tras observar estas cifras requeriría otra evaluación con semillas nuevas. Se conserva la configuración inicial para esta comparación.
 
 ## R5. Reproducibilidad y rendimiento
 
+- Auditoría independiente con `Tools/Analysis/audit_results.py`: 6 lotes terminados, 2600 episodios Train y 340 Evaluate (2940 en total), 179340 muestras temporales. Los conteos de captura y ataque concuerdan con los eventos de cada episodio. Las semillas coinciden con la configuración, y las huellas SHA-256 se recalcularon a partir del contenido de los cuatro checkpoints y de la tabla inicial en cero de C(0), coincidiendo con las huellas registradas durante evaluación. Las líneas base A/B son idénticas por semilla a través de los cuatro lotes de la curva.
 - Determinismo: los resultados de A y B coinciden exactamente en los lotes independientes `curva_t0`, `curva_t100` y `principal_1m_t500` (diferencia emparejada 0 en todas las semillas). C con 100 episodios también coincide con un lote piloto previo.
 - Rendimiento: medido en un Intel Core i5-10300H (Windows 11, 1 hilo, sin render, incluida la escritura de CSV), con 1 marlín, 3 semillas y los escenarios B y C:
 
@@ -109,7 +114,7 @@ Comparación principal (C(500) − B, `principal_1m_t500`): la supervivencia es 
 - El marlín no tiene efecto de confusión ni caza cooperativa; esto probablemente explica que la agrupación no proteja.
 - Ambiente no estacionario para el Q-Learning (30 aprendices simultáneos), ε constante y recompensa con señal terminal escasa.
 - Las métricas de cardumen dependen del umbral de 3.5 u, fijado antes de los experimentos.
-- No se verificó todavía el comportamiento en Play Mode interactivo; la evidencia visual está pendiente.
+- Se comprobó visualmente un ejemplo reproducido de dispersión y recuperación mediante proyecciones de las coordenadas headless. Las capturas artísticas de la demo (150 sardinas y 2 marlines) ilustran otro escenario. El ensayo interactivo de la cámara, selección y animaciones se reserva para la presentación.
 
 ## Reproducción
 
@@ -122,4 +127,8 @@ python Tools/Analysis/analyze.py Results/principal_1m_t500
 python Tools/Analysis/compare_runs.py Results/curva_t0 Results/curva_t100 Results/principal_1m_t500 Results/curva_t1500 --output Results/curva_evaluacion
 python Tools/Analysis/event_response.py Results/principal_1m_t500 --output Results/principal_1m_t500/analysis_eventos
 python Tools/Analysis/inspect_policy.py Results/principal_1m_t500/checkpoint_q.bin
+python Tools/Analysis/audit_results.py Results
+# Usar una ruta nueva en cada reproducción.
+& 'Tools/ExperimentCli/Run.ps1' --replay-evidence 'Temp/replay_seed12/positions.csv'
+python Tools/Analysis/plot_replay.py 'Temp/replay_seed12/positions.csv' --output 'Temp/replay_seed12/replay.png'
 ```

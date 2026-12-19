@@ -43,3 +43,14 @@ Calculadas solo para el análisis sobre las sardinas vivas; ningún agente recib
 ## Verificación
 
 `Tools/SimulationChecks` incluye 13 comprobaciones de métricas (casos vacíos, un pez, polarización 0 y 1, componentes 3D, vecino más próximo exacto) y del ejecutor (filas por episodio, muestreo, huella constante en C Evaluate, NA en A/B, checkpoint, negativa a sobrescribir). `Tools/Analysis/analyze.py` valida los lotes completos.
+
+## Reproducir la evidencia de la semilla 12
+
+El comando siguiente usa el mismo motor y runtime del lote principal, escenario B. Exporta las posiciones y rumbos en 41, 43 y 46 s, tras comprobar que el número de sardinas vivas y el tamaño del grupo mayor coinciden con las muestras originales. La salida debe ser un archivo nuevo.
+
+```powershell
+& 'Tools/ExperimentCli/Run.ps1' --replay-evidence 'ruta/positions.csv'
+python Tools/Analysis/plot_replay.py 'ruta/positions.csv' --output 'ruta/replay.png'
+```
+
+Las posiciones se representan en dos proyecciones del espacio 3D, conservando los ejes y las escalas en cada fila. El tamaño del grupo mayor se vuelve a calcular a partir de las posiciones y el radio 3.5 u al generar la figura. No se utiliza la escena visual para reconstruir los estados experimentales.

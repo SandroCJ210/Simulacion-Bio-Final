@@ -65,3 +65,11 @@ python Tools/Analysis/plot_series.py Results/control_sin_depredador --output Res
 `compare_runs.py` escribe `runs_summary.csv` (media, DE y n por ejecución, escenario y métrica) y `curva_evaluacion.png`. No sustituye la validación de `analyze.py`.
 
 Los lotes se generan con `Tools/ExperimentCli/Run.ps1`; ver `Tools/ExperimentCli/README.md`.
+
+Para auditar los seis lotes de la fase 4 (incluidos controles sin entrenamiento), comprobar eventos, recalcular las huellas Q de los checkpoints y verificar los basales A/B de la curva:
+
+```powershell
+python -B Tools/Analysis/audit_results.py Results
+```
+
+La auditoría también informa ejemplos exploratorios de fragmentación y recuperación alrededor de ataques aislados en B. Las preferencias de `inspect_policy.py` reparten uniformemente los empates entre acciones máximas y ponderan los estados válidos con valores Q distintos de cero por igual.

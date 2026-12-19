@@ -65,13 +65,18 @@ La fase 3 demuestra aprendizaje funcional y persistencia. La comparación contro
 - [x] Lotes reales en `Results/` (30 sardinas, 60 s, semillas de evaluación 1–20): `principal_1m_t500`, `curva_t0`, `curva_t100`, `curva_t1500`, `presion_3m_t500` y `control_sin_depredador`. `analyze.py` valida los cuatro lotes con entrenamiento y confirma Q congelada. A y B dan resultados idénticos en lotes independientes, lo que comprueba el determinismo. Resultados y limitaciones en `Docs/Articulo/03_resultados.md`.
 - [x] Análisis complementario: `compare_runs.py` (curva de evaluación y diferencias emparejadas entre lotes), `plot_series.py` (series del control) e `inspect_policy.py` (cobertura de Q y acciones preferidas). Python 3.12 + Matplotlib 3.11 se ejecutaron desde una copia portátil, sin instalación en el sistema.
 - [x] Rendimiento (P2.5) en i5-10300H, 1 hilo, sin render: 0.15 ms por tick con 30 sardinas, 1 ms con 100 y 10 ms con 300 (crecimiento casi cuadrático en cardúmenes densos). Detalle en `Docs/Articulo/03_resultados.md`.
-- [ ] Revisión de Persona 1: interpretación del aprendizaje y posible ajuste de recompensa o entrenamiento. La señal de captura es escasa, de unas 1.7 capturas por episodio en 30 peces.
-- [ ] Verificar evidencia visual y comportamientos representativos en Play Mode o grabaciones.
+- [x] Revisión de Persona 1: interpretación del aprendizaje y de sus límites. C no mejora de forma detectable la supervivencia de B; tras 500 episodios con un marlín reduce el gasto energético en 7.2 u (15.7 % frente a B), con un intervalo bootstrap descriptivo de −12.2 a −1.4 u. La mejora no es estable con 1500 episodios ni con tres marlines. Se conserva la recompensa inicial, para evitar ajustar la política sobre las semillas ya evaluadas. La cobertura se reporta como proporción aproximada de pares con Q distinto de cero y se ponderan uniformemente los empates.
+- [x] Auditoría independiente de los seis lotes: 2600 episodios Train, 340 Evaluate y 179340 muestras, conteos reconciliados con eventos y huellas recalculadas desde los cuatro checkpoints y desde la política C(0). Las líneas base A/B coinciden por semilla en la curva. Ejecutar `python -B Tools/Analysis/audit_results.py Results`. Suite de regresión: 97 comprobaciones del motor y 7 pruebas de análisis.
+- [x] Evidencia visual científica en `Results/principal_1m_t500/analysis_eventos/replay_seed12/replay.png`: ataque en B, semilla 12, a 42.78 s; el grupo mayor pasa de 16 a 12 y luego a 27 peces. Las posiciones de 41, 43 y 46 s se reprodujeron y verificaron contra los CSV con el ejecutor headless; se representan en XZ y XY. En el editor Unity el mismo replay diverge, por lo que se usa el runtime original para las figuras experimentales. El ensayo interactivo de la demo queda para la fase 5.
+
+**Fase 4 cerrada.** Los resultados sustentan la formación emergente de cardúmenes y el efecto de la presión de depredación en la agrupación; el Q-Learning tiene resultados parciales en eficiencia, sin evidencia de una mejora estable de supervivencia. La discusión y las amenazas a la validez se encuentran en `Docs/Articulo/03_resultados.md`.
 
 ## Fase 5 · Entregables
 
 - [ ] Fase 5: artículo, presentación y demostración.
 - [x] Borradores en `Docs/Articulo/`: metodología del entorno, el marlín y los experimentos (P2.6); resultados con cifras reales; esquema de la presentación. Falta integrar la introducción, el estado del arte y la metodología del aprendizaje (Persona 1), y verificar las referencias.
+- [ ] Preparar el artículo final y las diapositivas, incorporando la figura de dispersión y reagrupación, la comparación A/B/C y la curva de aprendizaje.
+- [ ] Ensayar la escena oceánica interactiva en Play Mode (cámara, pausa, selección, natación/ataque/mordida y escenarios A/B/C con checkpoint compatible), y grabar evidencia de demostración.
 
 ## Arte y capa visual
 
