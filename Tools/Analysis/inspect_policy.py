@@ -82,25 +82,30 @@ def main():
             visited_pairs += visited
             if visited == 0:
                 continue
-            best = max(valid, key=lambda a: values[state * actions + a])
+            maximum = max(row)
+            best = [action for action in valid if values[state * actions + action] == maximum]
+            weight = 1 / len(best)
             if threat:
                 visited_threat += 1
-                greedy_maneuver[MANEUVER[best % 3]] += 1
-                greedy_cohesion[COHESION[best // 3]] += 1
-                by_sector[SECTORS[(threat - 1) % 6]][MANEUVER[best % 3]] += 1
+                for action in best:
+                    greedy_maneuver[MANEUVER[action % 3]] += weight
+                    greedy_cohesion[COHESION[action // 3]] += weight
+                    by_sector[SECTORS[(threat - 1) % 6]][MANEUVER[action % 3]] += weight
             else:
-                greedy_free[COHESION[best // 3]] += 1
+                for action in best:
+                    greedy_free[COHESION[action // 3]] += weight
         threat_states_visited.append(visited_threat)
 
-    print(f"Valid state-action pairs updated at least once: {visited_pairs}/{total_pairs} "
+    print(f"Valid state-action pairs with nonzero Q (approximate coverage): {visited_pairs}/{total_pairs} "
           f"({100 * visited_pairs / total_pairs:.1f} %)")
-    print(f"Threat states visited per fish (of 72): mean {sum(threat_states_visited) / len(tables):.1f}, "
+    print(f"Threat states with nonzero Q per fish (of 72): mean {sum(threat_states_visited) / len(tables):.1f}, "
           f"min {min(threat_states_visited)}, max {max(threat_states_visited)}")
 
     def share(counter):
         total = sum(counter.values()) or 1
         return ", ".join(f"{k} {100 * v / total:.0f} %" for k, v in counter.most_common())
 
+    print("Greedy preferences across nonzero states (equally weighted states and tied actions):")
     print("Greedy cohesion without threat:", share(greedy_free))
     print("Greedy maneuver under threat:", share(greedy_maneuver))
     print("Greedy cohesion under threat:", share(greedy_cohesion))

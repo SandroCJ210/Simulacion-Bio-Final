@@ -98,7 +98,7 @@ def require_close(a, b, label):
         raise ValueError(f"{label}: {a} != {b}")
 
 
-def validate(folder):
+def validate(folder, *, allow_controls=False):
     episodes = [normalize(row, EPISODE_METRICS,
                           ("ticks", "initial_prey", "alive_prey_final", "captures"),
                           ("duration_sim_s", "wall_time_s"),
@@ -179,24 +179,29 @@ def validate(folder):
 
     training = [row for row in episodes if row["mode"] == "train" and row["scenario"] == "C"]
     evaluation = [row for row in episodes if row["mode"] == "evaluate"]
-    if not training:
+    if not training and not allow_controls:
         raise ValueError("Missing scenario C training episodes")
-    groups = {scenario: {} for scenario in ("A", "B", "C")}
+    scenarios = config.get("evaluation_scenarios", ["A", "B", "C"]) if allow_controls else ["A", "B", "C"]
+    if not scenarios or any(scenario not in ("A", "B", "C") for scenario in scenarios):
+        raise ValueError("Invalid configured evaluation scenarios")
+    groups = {scenario: {} for scenario in scenarios}
     for row in evaluation:
+        if row["scenario"] not in groups:
+            raise ValueError(f"Unexpected evaluation scenario {row['scenario']}")
         group = groups[row["scenario"]]
         if row["seed"] in group:
             raise ValueError(f"Duplicate evaluation seed for scenario {row['scenario']}")
         group[row["seed"]] = row
-    seeds = set(groups["A"])
+    seeds = set(next(iter(groups.values())))
     if not seeds or any(set(group) != seeds for group in groups.values()):
-        raise ValueError("Evaluation must use the same nonempty seed set in A, B and C")
+        raise ValueError("Evaluation must use the same nonempty seed set in all configured scenarios")
     if seeds & {row["seed"] for row in training}:
         raise ValueError("Evaluation seeds overlap training seeds")
     population = {row["initial_prey"] for row in episodes}
     predators = {row["predator_count"] for row in series}
     if len(population) != 1 or len(predators) != 1:
         raise ValueError("Population/predator count differs across the experiment")
-    adaptive_eval = list(groups["C"].values())
+    adaptive_eval = list(groups.get("C", {}).values())
     freeze_columns = ("q_digest_before", "q_digest_after")
     freeze_present = any(field in row for field in freeze_columns for row in adaptive_eval)
     if freeze_present:

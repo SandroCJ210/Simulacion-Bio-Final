@@ -101,6 +101,16 @@ class AnalysisTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Non-finite"):
             validate(self.folder)
 
+    def test_control_without_training(self):
+        self.episodes = [row for row in self.episodes if row["scenario"] in ("A", "B")]
+        self.series = [row for row in self.series if row["scenario"] in ("A", "B")]
+        (self.folder / "config.json").write_text(json.dumps({"evaluation_scenarios": ["A", "B"]}), encoding="utf-8")
+        self.export()
+        training, groups, _, _, frozen = validate(self.folder, allow_controls=True)
+        self.assertEqual(training, [])
+        self.assertEqual(set(groups), {"A", "B"})
+        self.assertFalse(frozen)
+
 
 if __name__ == "__main__":
     unittest.main()
