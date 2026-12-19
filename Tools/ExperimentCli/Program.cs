@@ -23,6 +23,7 @@ internal static class Program
   --cluster-radius R     proximity threshold for school metrics (default 3.5)
   --sample-interval S    timeseries period in simulated seconds (default 1)
   --no-events            skip events.csv
+  --replay-evidence FILE export verified positions of phase 4 scenario B, seed 12
   --notes TEXT           free text stored in config.json";
 
     private static int Main(string[] args)
@@ -33,6 +34,11 @@ internal static class Program
             if (options.ContainsKey("help"))
             {
                 Console.WriteLine(Usage);
+                return 0;
+            }
+            if (options.TryGetValue("replay-evidence", out string replayFile))
+            {
+                ReplayEvidence(replayFile);
                 return 0;
             }
 
@@ -93,6 +99,44 @@ internal static class Program
             options[name] = flag ? "" : args[++i];
         }
         return options;
+    }
+
+    // Exact headless replay of the selected event in principal_1m_t500.
+    // The measured counts must match the source timeseries before exporting.
+    private static void ReplayEvidence(string path)
+    {
+        var world = new SimulationWorld(new SimulationConfig { Scenario = Scenario.Social });
+        world.ResetEpisode(11, 12, RunMode.Evaluate);
+        var snapshots = new[] { (tick: 2050, largest: 16), (tick: 2150, largest: 12), (tick: 2300, largest: 27) };
+        var rows = new List<string> { "scenario,seed,episode,tick,sim_time_s,agent_id,type,x,y,z,forward_x,forward_y,forward_z,largest_group" };
+        foreach (var snapshot in snapshots)
+        {
+            while (world.Tick < snapshot.tick && !world.IsEpisodeOver)
+                world.Step();
+            SchoolSample observed = SchoolMetrics.Measure(world, 3.5f);
+            if (world.Tick != snapshot.tick || observed.Alive != 29 || observed.MaxClusterSize != snapshot.largest)
+                throw new InvalidDataException($"Replay differs from the experimental CSV at tick {snapshot.tick}: alive={observed.Alive}, largest={observed.MaxClusterSize}.");
+
+            for (int i = 0; i < world.PreyCount; i++)
+                if (world.IsPreyAlive(i))
+                    AddReplayRow(rows, world, i, "sardine", world.PreyBodies[i], snapshot.largest);
+            for (int i = 0; i < world.PredatorCount; i++)
+                AddReplayRow(rows, world, world.PredatorId(i), "marlin", world.PredatorBodies[i], snapshot.largest);
+            Console.WriteLine($"Verified tick {world.Tick}: {observed.Alive} living, largest group {observed.MaxClusterSize}");
+        }
+        string output = Path.GetFullPath(path);
+        Directory.CreateDirectory(Path.GetDirectoryName(output));
+        using (var file = new FileStream(output, FileMode.CreateNew))
+        using (var writer = new StreamWriter(file))
+            foreach (string row in rows)
+                writer.WriteLine(row);
+    }
+
+    private static void AddReplayRow(List<string> rows, SimulationWorld world, int id, string type, AgentBody body, int largest)
+    {
+        var p = body.Position;
+        var f = body.Forward;
+        rows.Add(FormattableString.Invariant($"B,12,11,{world.Tick},{world.Time:R},{id},{type},{p.x:R},{p.y:R},{p.z:R},{f.x:R},{f.y:R},{f.z:R},{largest}"));
     }
 
     private static string Get(Dictionary<string, string> o, string name, string fallback) => o.TryGetValue(name, out string v) ? v : fallback;
